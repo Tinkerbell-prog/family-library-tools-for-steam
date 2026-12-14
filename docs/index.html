@@ -60,8 +60,9 @@ main{padding:40px 0 24px}
 .sample{font-size:13px;color:var(--muted);margin-top:10px}
 .coin{border-top:1px solid var(--line);padding:14px 0}
 .coin:first-of-type{border-top:0;padding-top:4px}
-.coin-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.coin-name{font-weight:600}
+.coin-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.coin-name{font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.coin-logo{width:24px;height:24px;flex:none}
 .coin-net{font-size:13px;color:var(--muted)}
 .addr-row{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .addr{flex:1;font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-wrap:anywhere}
@@ -118,6 +119,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 <script>
 {
   // Donation options. Any value containing "YOUR_" shows as coming soon.
+  // Coin logos in icons/ are from spothq/cryptocurrency-icons (CC0).
   const LIBERAPAY_URL = 'https://liberapay.com/FamilyLibraryTools/';
   const COINS = [
     { name: 'Monero', ticker: 'XMR', network: 'Monero network', address: '87z5qdSpx571Fqs6cHWh8Z1BJTywdkagrKkt8VHNjkKkKqyZPPdpjpPdGXdzCdrGruAugkhnfsjRS3wz15fu4dXxJD4gh1m' },
@@ -142,7 +144,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
   list.innerHTML = COINS.map((c, i) => {
     const ph = isPlaceholder(c.address);
     return `<div class="coin">
-      <div class="coin-head"><span class="coin-name">${esc(c.name)} (${esc(c.ticker)})</span><span class="coin-net">${esc(c.network)}</span></div>
+      <div class="coin-head"><span class="coin-name"><img class="coin-logo" src="icons/${esc(c.ticker.toLowerCase())}.svg" alt="" width="24" height="24">${esc(c.name)} (${esc(c.ticker)})</span><span class="coin-net">${esc(c.network)}</span></div>
       <div class="addr-row">
         <div class="addr${ph ? ' placeholder' : ''}" id="addr-${i}">${ph ? 'Address coming soon' : esc(c.address)}</div>
         <button class="copy" type="button" data-i="${i}" ${ph ? 'disabled' : ''} aria-label="Copy ${esc(c.name)} address">Copy</button>
