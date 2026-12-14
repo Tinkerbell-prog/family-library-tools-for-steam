@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Family Library Tools settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <h1>Background loading</h1>
+  <p class="intro">Both are off by default and work independently, so you can turn on either one or both.
+    They only talk to Steam, and nothing is sent anywhere else.</p>
+
+  <label class="opt">
+    <input id="backgroundLibrary" type="checkbox">
+    <span>
+      <b>Load my family library when the browser starts</b>
+      <small>The library page opens instantly instead of loading first. The library is kept in memory only
+        and cleared when the browser closes. Use Refresh on the library page to reload it. This doesn't
+        look up install sizes.</small>
+    </span>
+  </label>
+
+  <label class="opt">
+    <input id="backgroundSizes" type="checkbox">
+    <span>
+      <b>Look up install sizes in the background</b>
+      <small>About a minute after the browser starts, it gets your family's game list from Steam and looks up
+        sizes slowly, most copies first, saving them for 30 days. If the option above is on, it uses that library
+        instead of fetching the list again. It pauses while the library page is loading sizes and stops once every
+        game is done.</small>
+    </span>
+  </label>
+
+  <p id="saved" class="saved" aria-live="polite"></p>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

@@ -61,6 +61,7 @@ tr:hover td { background: var(--row); }
 
 .status { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; }
 .status .btn { margin: 16px 6px 0; }
+.status-tip { margin: 28px auto 0; max-width: 460px; font-size: 13px; }
 .err { color: #ff8b8b; }
 .panel { max-width: 700px; margin: 40px auto; background: var(--bg-deep); border: 1px solid var(--line); border-radius: 8px; padding: 24px; line-height: 1.55; }
 .panel .row { display: flex; gap: 10px; }

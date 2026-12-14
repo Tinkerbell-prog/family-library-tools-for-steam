@@ -8,7 +8,7 @@ DOM APIs, so the same files run in the extension and in Node for the unit tests.
 | `session.js` | Parse a `steamLoginSecure` value or access token into `{ steamid, token }` |
 | `http.js` | Default `fetch` adapter. Callers can pass their own `{ fetchJson, fetchText }` instead |
 | `family-api.js` | Family group, shared library and member names, combined by `loadLibrary()` |
-| `sizes.js` | Listed install size from store `appdetails`, with throttling and a cache the caller persists |
+| `sizes.js` | Listed install size from store `appdetails`, with throttling and a cache the caller persists. Also `mergeSizeEntries` (combine caches written from two places) and `sizePrefetchOrder` (what to look up ahead of time, most copies first) |
 | `filters.js` | Filter by copies / search / owners, sort, summary counts |
 | `picker.js` | Random pick with an optional size limit |
 | `csv.js` | CSV export |

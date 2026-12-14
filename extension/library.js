@@ -4,16 +4,19 @@
 import {
   createFetchAdapter, parseLoginValue, createFamilyClient, createSizeService,
   ApiError, RateLimitedError, NotInFamilyError,
-  filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv, formatSize,
+  filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv, formatSize, sizePrefetchOrder,
 } from './core/index.js';
 import { SUPPORT_URL, SUPPORT_TEXT } from './config.js';
+import { SIZE_CACHE_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache } from './size-store.js';
+import { readCookieSession } from './cookie-session.js';
+import { getSettings } from './settings.js';
+import { readLibraryCache, writeLibraryCache } from './library-cache.js';
 
 const STEAM_ORIGINS = [
   'https://store.steampowered.com/*',
   'https://steamcommunity.com/*',
   'https://api.steampowered.com/*',
 ];
-const SIZE_CACHE_KEY = 'sizeCache';
 
 const http = createFetchAdapter();
 const family = createFamilyClient(http);
@@ -34,16 +37,28 @@ const $ = (id) => document.getElementById(id);
 // ---------------------------------------------------------------- size cache (chrome.storage)
 let saveTimer = null;
 function persistSizes(entries) {
+  // Tell the background prefetch the page is looking sizes up, so it steps aside.
+  try { chrome.storage.session.set({ [PAGE_LOOKUP_KEY]: Date.now() }); } catch (_) { /* ignore */ }
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { chrome.storage.local.set({ [SIZE_CACHE_KEY]: entries }); } catch (_) { /* ignore */ }
-  }, 500);
+  saveTimer = setTimeout(() => saveSizeCache(entries), 500);
 }
 
 async function initSizes() {
-  let initial = {};
-  try { initial = (await chrome.storage.local.get(SIZE_CACHE_KEY))[SIZE_CACHE_KEY] || {}; } catch (_) { /* no cache */ }
-  sizes = createSizeService({ http, initial, onChange: persistSizes });
+  sizes = createSizeService({ http, initial: await loadSizeCache(), onChange: persistSizes });
+}
+
+// Show sizes the background prefetch finds while this page is open.
+let mergeTimer = null;
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes[SIZE_CACHE_KEY]) return;
+  if (!sizes.merge(changes[SIZE_CACHE_KEY].newValue || {})) return;
+  clearTimeout(mergeTimer);
+  mergeTimer = setTimeout(() => { if (state.lib && !$('view-library').hidden) render(); }, 2000);
+});
+
+// Background size lookups are set in the options page; this only restarts them.
+function requestPrefetch() {
+  chrome.runtime.sendMessage({ type: 'prefetchSizes' }).catch(() => { /* background asleep or reloading */ });
 }
 
 // ---------------------------------------------------------------- views
@@ -51,8 +66,9 @@ function show(view) {
   for (const v of ['view-library', 'view-status', 'view-paste']) $(v).hidden = v !== view;
 }
 
-function showStatus(message, { error = false, actions = [] } = {}) {
+function showStatus(message, { error = false, actions = [], tip = false } = {}) {
   show('view-status');
+  $('status-tip').hidden = !tip;
   const msg = $('status-msg');
   msg.textContent = message;
   msg.className = error ? 'err' : '';
@@ -75,15 +91,7 @@ async function hasPermissions() {
 }
 
 async function readSession() {
-  if (state.pasted) return state.pasted;
-  for (const url of ['https://store.steampowered.com/', 'https://steamcommunity.com/']) {
-    try {
-      const c = await chrome.cookies.get({ url, name: 'steamLoginSecure' });
-      const s = c && parseLoginValue(c.value);
-      if (s) return s;
-    } catch (_) { /* try next */ }
-  }
-  return null;
+  return state.pasted || readCookieSession();
 }
 
 // ---------------------------------------------------------------- filtering
@@ -242,18 +250,19 @@ function render() {
 async function loadSizesForShown() {
   const btn = $('load-sizes');
   if (state.sizeJob) { state.sizeJob.cancel = true; return; }
-  const todo = shownApps().filter((a) => !sizes.known(a.appid));
+  // Same order as the background lookups: most copies first, whatever the table's sort.
+  const todo = sizePrefetchOrder(shownApps(), sizes.known);
   if (!todo.length) { $('size-progress').textContent = 'All shown sizes are loaded.'; return; }
   const job = { cancel: false };
   state.sizeJob = job;
   btn.textContent = 'Stop';
   let done = 0;
   try {
-    for (const a of todo) {
+    for (const appid of todo) {
       if (job.cancel) break;
       const mins = Math.ceil(((todo.length - done) * sizes.gapMs) / 60000);
       $('size-progress').textContent = `Loading sizes: ${done} of ${todo.length} (about ${mins} min left)`;
-      await sizes.lookup(a.appid);
+      await sizes.lookup(appid);
       done++;
       if (done % 5 === 0) render();
     }
@@ -373,7 +382,9 @@ const PROGRESS = {
   names: 'Looking up member names...',
 };
 
-async function start() {
+/** @param {{ fresh?: boolean }} [opts] fresh: skip the library loaded at browser start */
+async function start(opts) {
+  const fresh = opts?.fresh === true;
   $('refresh').hidden = true;
 
   if (!(await hasPermissions())) {
@@ -399,9 +410,15 @@ async function start() {
   }
 
   try {
-    state.lib = await family.loadLibrary(session, { onProgress: (step) => showStatus(PROGRESS[step]) });
+    const keep = !state.pasted && (await getSettings()).backgroundLibrary;
+    const cached = keep && !fresh ? await readLibraryCache(session.steamid) : null;
+    // While loading, point to the startup setting if it's off (not for a pasted login, which it can't use).
+    const tip = !keep && !state.pasted;
+    state.lib = cached || await family.loadLibrary(session, { onProgress: (step) => showStatus(PROGRESS[step], { tip }) });
+    if (keep && !cached) writeLibraryCache(session.steamid, state.lib);
     $('refresh').hidden = false;
     showLibrary();
+    requestPrefetch();
   } catch (e) {
     $('refresh').hidden = false;
     if (e instanceof NotInFamilyError) {
@@ -439,7 +456,10 @@ function init() {
 
   ['mode', 'n', 'q'].forEach((id) => $(id).addEventListener('input', render));
   $('csv').addEventListener('click', exportCsv);
-  $('refresh').addEventListener('click', start);
+  $('refresh').addEventListener('click', () => start({ fresh: true }));
+  for (const id of ['settings', 'status-tip-link']) {
+    $(id).addEventListener('click', (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); });
+  }
   document.querySelectorAll('th.sortable').forEach((th) => th.addEventListener('click', () => {
     const key = th.dataset.k;
     state.sortDir = state.sortKey === key ? -state.sortDir : (key === 'copies' ? -1 : 1);

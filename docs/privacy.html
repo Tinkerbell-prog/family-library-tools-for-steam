@@ -30,7 +30,7 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
 <body>
 <header>
   <h1>Privacy policy</h1>
-  <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 13, 2026.</p>
+  <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 14, 2026.</p>
 </header>
 <main>
   <p class="summary"><strong>Short version:</strong> the extension collects nothing. Your Steam login stays in your
@@ -48,7 +48,21 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
     <tr><td>Public store data for games (listed install size)</td>
         <td>For the size column and the random picker's size limit</td>
         <td>Cached in your browser's local extension storage for up to 30 days. Contains no personal data.</td></tr>
+    <tr><td>Your settings (background loading on or off)</td>
+        <td>To remember your choices</td>
+        <td>Saved in your browser's local extension storage. Never sent anywhere.</td></tr>
   </table>
+  <h2>Background loading</h2>
+  <p>The extension's settings have two options, both off unless you turn them on. When either is on, the extension
+    uses your Steam login shortly after your browser starts, without you opening the library page.</p>
+  <ul>
+    <li><strong>Load my family library when the browser starts</strong> reads your family group, shared games and
+      member names from Steam and keeps them in the browser's memory until it closes. They are never written to disk.</li>
+    <li><strong>Look up install sizes in the background</strong> reads your family's game list from Steam, then looks
+      up listed install sizes from the Steam store a few at a time and saves them to the size cache.</li>
+  </ul>
+  <p>Both contact only Steam. Turning an option off stops it, and turning off the library option clears the copy held
+    in memory.</p>
 
   <h2>What we don't do</h2>
   <ul>

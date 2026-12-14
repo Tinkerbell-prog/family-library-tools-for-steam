@@ -39,8 +39,9 @@ login never leaves Steam's own domains. Full details are in the
 
 | Permission | Why it's needed |
 | --- | --- |
+| `alarms` | Paces background size lookups, only if you turn them on in Settings. |
 | `cookies` | Reads your own `steamLoginSecure` cookie so it can ask Steam for your family library as you. |
-| `storage` | Caches install sizes on your device. Your login is never stored. |
+| `storage` | Caches install sizes and saves your settings on your device. Your login is never stored. |
 | `api.steampowered.com` | Steam's family library API: your family group, shared games and who owns them. |
 | `store.steampowered.com` | Game details, used for install sizes. |
 | `steamcommunity.com` | Family members' display names. |
@@ -54,6 +55,16 @@ The content script only adds the **Family Library** button to Steam pages. It re
 - Install sizes come from each game's listed storage requirement, because the family API has no
   size data. They are estimates, and some games list none. Steam allows roughly 200 lookups per
   5 minutes, so lookups are spaced 1.6 s apart and cached for 30 days.
+- Two optional background features live in **Settings** (the link at the top of the library page,
+  or the extension's options in your browser's extension list). Both are off by default:
+  - **Load my family library when the browser starts**, so the library page opens instantly. The
+    library is kept in memory only and cleared when the browser closes.
+  - **Look up install sizes in the background.** About a minute after the browser starts, it gets
+    your family's game list from Steam and looks up missing sizes at about 10 a minute, most copies
+    first, until every game is cached. It pauses while the library page is loading sizes itself.
+
+  Each works on its own. With both on, the size lookups reuse the preloaded library instead of
+  fetching the game list again.
 - If the login cookie can't be read, the page lets you paste it instead. The pasted value is kept
   in memory for that tab only and never stored.
 

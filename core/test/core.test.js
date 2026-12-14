@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parseLoginValue, tokenExpiry, createFamilyClient, parseProfileName, NotInFamilyError,
   parseStorageGb, gbFromAppDetails, formatSize, createSizeService, RateLimitedError, ApiError,
+  mergeSizeEntries, sizePrefetchOrder,
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv,
 } from '../index.js';
 
@@ -112,6 +113,33 @@ test('size service caches, throttles, expires and maps rate limits', async () =>
   assert.equal(saved[7].gb, 3);
   await assert.rejects(svc.lookup(8), RateLimitedError);
   assert.deepEqual(slept, [1000], 'waited between the two network lookups');
+});
+
+test('mergeSizeEntries keeps the newer lookup and drops expired ones', () => {
+  const now = 100_000;
+  const a = { 1: { gb: 1, t: now - 50 }, 2: { gb: 2, t: now - 10 }, 3: { gb: 3, t: now - 99_999 } };
+  const b = { 1: { gb: 9, t: now - 5 }, 2: { gb: 8, t: now - 20 }, 4: { gb: null, t: now - 1 } };
+  assert.deepEqual(mergeSizeEntries(a, b, { ttlMs: 1000, now }), {
+    1: { gb: 9, t: now - 5 }, 2: { gb: 2, t: now - 10 }, 4: { gb: null, t: now - 1 },
+  });
+});
+
+test('size service merge takes newer entries from elsewhere', () => {
+  const clock = 50_000;
+  const svc = createSizeService({ http: fakeHttp([]), now: () => clock, initial: { 1: { gb: 1, t: clock - 10 } } });
+  assert.equal(svc.merge({ 1: { gb: 5, t: clock - 20 }, 2: { gb: 2, t: clock - 1 } }), 1);
+  assert.equal(svc.known(1).gb, 1, 'older entry ignored');
+  assert.equal(svc.known(2).gb, 2);
+});
+
+test('sizePrefetchOrder puts the most copies first and skips cached games', () => {
+  assert.deepEqual(sizePrefetchOrder(APPS, (id) => (id === 1 ? { gb: 1, t: 0 } : undefined)), [2, 3, 4]);
+  const raw = [
+    { appid: 10, name: 'Solo', owner_steamids: [ME] },
+    { appid: 11, name: 'Trio', owner_steamids: [ME, SIS, DAD] },
+    { appid: 12, name: 'Another trio', owner_steamids: [ME, SIS, DAD] },
+  ];
+  assert.deepEqual(sizePrefetchOrder(raw), [12, 11, 10]);
 });
 
 // ---------------------------------------------------------------- filters

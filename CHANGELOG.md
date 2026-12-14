@@ -7,5 +7,6 @@ First release.
 - Sorting and CSV export.
 - Random game picker over the current results, with an optional max install size (off by default, 5 GB).
 - Install sizes from each game's listed storage requirement, sortable and cached for 30 days.
+- Settings page with two optional background features, both off by default: load the family library when the browser starts (kept in memory only), and look up install sizes ahead of time, most copies first, at a gentle pace.
 - Reads the Steam login cookie directly, with a manual paste fallback.
 - Link to the support page.

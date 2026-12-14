@@ -49,6 +49,46 @@ export function formatSize(entry) {
 }
 
 /**
+ * Combine two sets of saved size entries, keeping the newer lookup for each game and
+ * dropping expired ones. Used when more than one place (a page and a background task)
+ * writes to the same cache.
+ * @param {Record<string, SizeEntry>} a
+ * @param {Record<string, SizeEntry>} b
+ * @param {{ ttlMs?: number, now?: number }} [opts]
+ * @returns {Record<string, SizeEntry>}
+ */
+export function mergeSizeEntries(a, b, { ttlMs = SIZE_TTL_MS, now = Date.now() } = {}) {
+  const out = {};
+  for (const src of [a, b]) {
+    for (const [id, e] of Object.entries(src || {})) {
+      if (!e || typeof e.t !== 'number' || now - e.t >= ttlMs) continue;
+      if (!out[id] || out[id].t < e.t) out[id] = e;
+    }
+  }
+  return out;
+}
+
+/**
+ * The order to look sizes up in ahead of time: games with the most copies first (the ones
+ * a group is most likely to play together), then by name. Skips games already cached.
+ * Accepts library apps (`copies`) or raw GetSharedLibraryApps entries (`owner_steamids`).
+ * @param {Array<{ appid: number|string, name?: string, copies?: number, owner_steamids?: string[] }>} apps
+ * @param {(appid: number) => SizeEntry|undefined} [known]
+ * @returns {number[]} appids
+ */
+export function sizePrefetchOrder(apps, known = () => undefined) {
+  return (apps || [])
+    .map((a) => ({
+      appid: Number(a.appid),
+      name: String(a.name ?? ''),
+      copies: a.copies ?? (a.owner_steamids ?? []).length,
+    }))
+    .filter((a) => Number.isFinite(a.appid) && !known(a.appid))
+    .sort((x, y) => y.copies - x.copies || x.name.localeCompare(y.name))
+    .map((a) => a.appid);
+}
+
+/**
  * Throttled, cached size lookups.
  *
  * @param {object} opts
@@ -99,5 +139,18 @@ export function createSizeService({
     return gb;
   }
 
-  return { known, lookup, entries: () => ({ ...entries }), gapMs };
+  /**
+   * Take in entries found elsewhere (for example by a background task), keeping the newer
+   * lookup for each game. Returns how many entries changed. Does not call onChange.
+   * @param {Record<string, SizeEntry>} other
+   */
+  function merge(other) {
+    let changed = 0;
+    for (const [id, e] of Object.entries(mergeSizeEntries({}, other, { ttlMs, now: now() }))) {
+      if (!entries[id] || entries[id].t < e.t) { entries[id] = e; changed++; }
+    }
+    return changed;
+  }
+
+  return { known, lookup, merge, entries: () => ({ ...entries }), gapMs };
 }

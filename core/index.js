@@ -8,7 +8,7 @@ export { createFetchAdapter } from './http.js';
 export { parseLoginValue, tokenExpiry } from './session.js';
 export { createFamilyClient, parseProfileName, FAMILY_API } from './family-api.js';
 export {
-  createSizeService, parseStorageGb, gbFromAppDetails, formatSize,
+  createSizeService, parseStorageGb, gbFromAppDetails, formatSize, mergeSizeEntries, sizePrefetchOrder,
   SIZE_TTL_MS, SIZE_REQUEST_GAP_MS,
 } from './sizes.js';
 export { filterApps, sortApps, copySummary, ownerCounts } from './filters.js';
