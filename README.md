@@ -16,6 +16,8 @@ games you own enough copies of.
   fun starts.
 - **Sort by size or export.** Sort the list by install size, or download it as a CSV file.
 
+![The Family Library Tools page showing copy counts, filters, a random pick and the game list](docs/images/screenshot.png)
+
 Works in Chrome, Brave, Edge and Firefox. Open it from the toolbar icon or the **Family Library**
 button it adds to Steam's web pages.
 
