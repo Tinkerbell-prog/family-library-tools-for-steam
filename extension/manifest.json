@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Family Library Tools for Steam",
   "short_name": "Family Library Tools",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Unofficial. Count copies in your Steam Family library, filter by owner, pick a random game under a size limit, and export to CSV.",
   "icons": {
     "16": "icons/icon16.png",

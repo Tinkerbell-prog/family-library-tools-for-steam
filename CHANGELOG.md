@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.1 (2026-12-14)
+- Member names with quotes, ampersands or other special characters now show correctly (for example `"Doc" Brown` instead of `&quot;Doc&quot; Brown`).
+
 ## 1.0.0 (2026-12-14)
 First release.
 - Copy counts: how many family members own each game.
