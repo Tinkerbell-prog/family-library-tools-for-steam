@@ -33,8 +33,8 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
   <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 14, 2026.</p>
 </header>
 <main>
-  <p class="summary"><strong>Short version:</strong> the extension collects nothing. Your Steam login stays in your
-    browser and is only ever sent to Steam. There are no analytics, no ads and no servers of ours.</p>
+  <p class="summary"><strong>Short version:</strong> neither the extension nor the plugin collects anything. Your Steam
+    login stays on your computer and is only ever sent to Steam. There are no analytics, no ads and no servers of ours.</p>
 
   <h2>What the extension accesses</h2>
   <table>
@@ -67,25 +67,49 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
     in memory. Signing out of Steam (on both the store and the community site) also stops them and clears what is held
     in memory. They start again the next time you sign in.</p>
 
+  <h2>Millennium plugin</h2>
+  <p>The Millennium plugin for the Steam desktop client works the same way, with these differences:</p>
+  <ul>
+    <li><strong>Your login:</strong> the plugin reads your SteamID from the Steam client, and your
+      <code>steamLoginSecure</code> cookie from the client's built-in Store. It is kept in memory only, never saved and
+      never logged.</li>
+    <li><strong>Requests:</strong> they go through the plugin's own backend, which runs on your computer and refuses any
+      address other than api.steampowered.com, store.steampowered.com and steamcommunity.com.</li>
+    <li><strong>Install sizes:</strong> cached in the Steam client's local storage for up to 30 days. As with the
+      extension, the list of games in it reflects your family's library. Clear it with <strong>Clear saved
+      sizes</strong> on the Family Library page.</li>
+    <li><strong>Settings:</strong> the same two background options live in the plugin's panel in the Millennium plugin
+      menu, both off unless you turn them on. Turning an option off stops it, and turning off the library option clears
+      the copy held in memory. A library loaded at startup is never written to disk and is gone when Steam closes. The
+      settings, and the time you last cleared saved sizes, are saved in Millennium's config file on your computer.</li>
+    <li><strong>CSV export:</strong> saved to your Downloads folder, and only when you click <strong>Export
+      CSV</strong>.</li>
+  </ul>
+
   <h2>What we don't do</h2>
   <ul>
-    <li>No data is sent to the developer or any third party. The extension only talks to Steam's own websites.</li>
+    <li>No data is sent to the developer or any third party. The extension and the plugin only talk to Steam's own
+      websites.</li>
     <li>No analytics, tracking, advertising or fingerprinting.</li>
     <li>No selling or sharing of data, because none is collected.</li>
     <li>No reading of your browsing history or any website other than Steam's.</li>
   </ul>
 
   <h2>Manual session paste</h2>
-  <p>If the extension can't read your login automatically, it lets you paste the cookie value yourself. That value is
-    held in memory for the open tab only and discarded when you close it.</p>
+  <p>If the extension or the plugin can't read your login automatically, it lets you paste the cookie value yourself.
+    That value is held in memory only, for the open tab or page, and discarded when you close it.</p>
 
   <h2>Donations</h2>
   <p>The support page links to Liberapay and lists crypto addresses. Those services have their own privacy policies.
-    The extension itself has no payment features and never asks for payment details or wallet access.</p>
+    The extension and the plugin have no payment features and never ask for payment details or wallet access.</p>
 
   <h2>Removing your data</h2>
-  <p>Use <strong>Clear saved sizes</strong> in the extension's settings to delete the install-size cache, or uninstall
-    the extension to delete all of its local storage. Nothing is held anywhere else.</p>
+  <p>Extension: use <strong>Clear saved sizes</strong> in the extension's settings to delete the install-size cache,
+    or uninstall the extension to delete all of its local storage.</p>
+  <p>Plugin: use <strong>Clear saved sizes</strong> on the Family Library page. Uninstalling the plugin doesn't clear
+    the Steam client's local storage, so clear the sizes first if you want them gone. Its settings in Millennium's
+    config file contain no personal data.</p>
+  <p>Nothing is held anywhere else.</p>
 
   <h2>Contact</h2>
   <p>Questions or concerns: open an issue at
