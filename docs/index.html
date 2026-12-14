@@ -29,8 +29,8 @@ code{overflow-wrap:anywhere}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:center}
 .hero h1{font-size:clamp(32px,6vw,50px)}
 .hero p{color:#c7d5e0;font-size:17px;max-width:34em;margin:16px 0 0}
-.hero svg{width:100%;max-width:360px;justify-self:center;height:auto}
-@media(max-width:720px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero svg{max-width:220px;order:-1}}
+.hero svg{width:100%;max-width:260px;justify-self:center;height:auto}
+@media(max-width:720px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero svg{max-width:140px;order:-1}}
 </style>
 <header class="hero">
   <div class="wrap">
@@ -38,14 +38,12 @@ code{overflow-wrap:anywhere}
       <h1>Support Family Library Tools</h1>
       <p>Family Library Tools is a free, unofficial extension for Steam Families. It shows how many copies of each game your family owns, filters by owner and picks a random game to play. If it saved your family a duplicate purchase or settled a "who owns what" debate, a small tip helps keep it working when Steam changes things.</p>
     </div>
-    <svg viewBox="0 0 320 260" role="img" aria-label="Three stacked game cards with a copy count badge">
-      <rect x="92" y="18" width="190" height="150" rx="18" fill="#3c5a78"/>
-      <rect x="66" y="56" width="190" height="150" rx="18" fill="#2882c8" stroke="#1b2838" stroke-width="8"/>
-      <rect x="40" y="94" width="190" height="150" rx="18" fill="#66c0f4" stroke="#1b2838" stroke-width="8"/>
-      <rect x="62" y="118" width="96" height="12" rx="6" fill="#1b2838" opacity=".35"/>
-      <rect x="62" y="140" width="64" height="12" rx="6" fill="#1b2838" opacity=".25"/>
-      <circle cx="232" cy="200" r="46" fill="#ffc440" stroke="#1b2838" stroke-width="8"/>
-      <text x="232" y="216" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-weight="700" font-size="44" fill="#1b2838">3</text>
+    <svg viewBox="0 0 64 64" role="img" aria-label="Family Library Tools logo">
+      <path d="M7 27 L32 7 L57 27" fill="none" stroke="#66c0f4" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="24.5" cy="37" r="11" fill="#66c0f4" fill-opacity=".92"/>
+      <circle cx="39.5" cy="37" r="11" fill="#1a9fff" fill-opacity=".9"/>
+      <circle cx="32" cy="49.5" r="11" fill="#2a475e" fill-opacity=".95"/>
+      <circle cx="32" cy="41.5" r="5.5" fill="#ffc440" stroke="#1b2838" stroke-width="2.2"/>
     </svg>
   </div>
 </header>
