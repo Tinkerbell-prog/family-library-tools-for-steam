@@ -7,7 +7,10 @@
  * - Background sizes: about a minute after the browser starts, an alarm wakes this script once
  *   a minute to look up a short batch of install sizes, slower than the library page does, most
  *   copies first. It stops when every game is cached, and steps aside while the library page is
- *   doing its own lookups so the two never add up past Steam's rate limit. */
+ *   doing its own lookups so the two never add up past Steam's rate limit.
+ *
+ * Both stop, and the library and queue held in memory are cleared, when the user signs out of
+ * Steam on both the store and the community site. */
 import {
   createFetchAdapter, createFamilyClient, createSizeService, sizePrefetchOrder,
   ApiError, RateLimitedError, NotInFamilyError,
@@ -44,6 +47,33 @@ async function applySettings({ loadLibraryNow }) {
   if (!s.backgroundLibrary) await clearLibraryCache();
   else if (loadLibraryNow) await preloadLibrary();
   await schedulePrefetch();
+}
+
+// ---------------------------------------------------------------- sign-in and sign-out
+// Steam keeps a login cookie on both the store and the community site, and either one is
+// enough. When the last one goes away (signed out), stop background work and forget the
+// library and size queue held in memory. The settings stay as they are, so signing back in
+// starts things again.
+const LOGIN_COOKIE = 'steamLoginSecure';
+
+chrome.cookies.onChanged.addListener(({ cookie, removed, cause }) => {
+  if (cookie.name !== LOGIN_COOKIE) return;
+  // A replaced cookie arrives as a removal followed by the new value; act on the new value.
+  if (removed && cause === 'overwrite') return;
+  return onLoginCookieChanged();
+});
+
+// Don't trust the event itself: on sign-out Steam may delete the cookie or replace it with
+// a value that isn't a login. Check what is actually there now.
+async function onLoginCookieChanged() {
+  if (!(await readCookieSession())) {
+    stopPrefetch();
+    await clearLibraryCache();
+    await memory().remove(QUEUE_KEY);
+    return;
+  }
+  await memory().remove(QUEUE_KEY);  // possibly a different account: rebuild the size queue
+  await applySettings({ loadLibraryNow: true });
 }
 
 // ---------------------------------------------------------------- library at startup

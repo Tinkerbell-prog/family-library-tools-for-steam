@@ -47,7 +47,8 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
         <td>Shown in the page and kept in memory only while it is open.</td></tr>
     <tr><td>Public store data for games (listed install size)</td>
         <td>For the size column and the random picker's size limit</td>
-        <td>Cached in your browser's local extension storage for up to 30 days. Contains no personal data.</td></tr>
+        <td>Cached in your browser's local extension storage for up to 30 days. Websites can't read it, but the list of
+          games in it reflects your family's library. Clear it any time in the extension's settings.</td></tr>
     <tr><td>Your settings (background loading on or off)</td>
         <td>To remember your choices</td>
         <td>Saved in your browser's local extension storage. Never sent anywhere.</td></tr>
@@ -58,11 +59,13 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
   <ul>
     <li><strong>Load my family library when the browser starts</strong> reads your family group, shared games and
       member names from Steam and keeps them in the browser's memory until it closes. They are never written to disk.</li>
-    <li><strong>Look up install sizes in the background</strong> reads your family's game list from Steam, then looks
-      up listed install sizes from the Steam store a few at a time and saves them to the size cache.</li>
+    <li><strong>Look up install sizes in the background</strong> (only available with the option above) looks up
+      listed install sizes for the games in that library from the Steam store a few at a time and saves them to the
+      size cache.</li>
   </ul>
   <p>Both contact only Steam. Turning an option off stops it, and turning off the library option clears the copy held
-    in memory.</p>
+    in memory. Signing out of Steam (on both the store and the community site) also stops them and clears what is held
+    in memory. They start again the next time you sign in.</p>
 
   <h2>What we don't do</h2>
   <ul>
@@ -81,7 +84,8 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
     The extension itself has no payment features and never asks for payment details or wallet access.</p>
 
   <h2>Removing your data</h2>
-  <p>Uninstalling the extension deletes its local storage (the install-size cache). Nothing is held anywhere else.</p>
+  <p>Use <strong>Clear saved sizes</strong> in the extension's settings to delete the install-size cache, or uninstall
+    the extension to delete all of its local storage. Nothing is held anywhere else.</p>
 
   <h2>Contact</h2>
   <p>Questions or concerns: open an issue at

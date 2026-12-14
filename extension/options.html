@@ -7,8 +7,7 @@
 </head>
 <body>
   <h1>Background loading</h1>
-  <p class="intro">Both are off by default and work independently, so you can turn on either one or both.
-    They only talk to Steam, and nothing is sent anywhere else.</p>
+  <p class="intro">Both are off by default. They only talk to Steam, and nothing is sent anywhere else.</p>
 
   <label class="opt">
     <input id="backgroundLibrary" type="checkbox">
@@ -24,14 +23,21 @@
     <input id="backgroundSizes" type="checkbox">
     <span>
       <b>Look up install sizes in the background</b>
-      <small>About a minute after the browser starts, it gets your family's game list from Steam and looks up
-        sizes slowly, most copies first, saving them for 30 days. If the option above is on, it uses that library
-        instead of fetching the list again. It pauses while the library page is loading sizes and stops once every
-        game is done.</small>
+      <small>Needs the option above. About a minute after the browser starts, sizes for the games in your
+        preloaded library are looked up slowly, most copies first, and saved for 30 days. It pauses while the
+        library page is loading sizes and stops once every game is done.</small>
     </span>
   </label>
 
   <p id="saved" class="saved" aria-live="polite"></p>
+
+  <h1 class="section">Saved install sizes</h1>
+  <p class="intro">Sizes are public store data, saved on this device for 30 days so they load instantly. Websites
+    can't read them, but the list does show which games are in your family's library.</p>
+  <div class="row">
+    <button id="clear-sizes" type="button">Clear saved sizes</button>
+    <span id="size-count" class="saved" aria-live="polite"></span>
+  </div>
   <script type="module" src="options.js"></script>
 </body>
 </html>

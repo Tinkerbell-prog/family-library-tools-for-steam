@@ -7,7 +7,7 @@ import {
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv, formatSize, sizePrefetchOrder,
 } from './core/index.js';
 import { SUPPORT_URL, SUPPORT_TEXT } from './config.js';
-import { SIZE_CACHE_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache } from './size-store.js';
+import { SIZE_CACHE_KEY, SIZE_CLEARED_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache } from './size-store.js';
 import { readCookieSession } from './cookie-session.js';
 import { getSettings } from './settings.js';
 import { readLibraryCache, writeLibraryCache } from './library-cache.js';
@@ -28,6 +28,7 @@ const state = {
   sortKey: 'copies',
   sortDir: -1,
   pasted: null,         // Session from the manual fallback, memory only
+  waitingForLogin: false, // on the sign-in or expired screen; continue when a new login cookie appears
   sizeJob: null,        // { cancel } while "Load sizes" runs
   picking: false,
 };
@@ -50,8 +51,13 @@ async function initSizes() {
 // Show sizes the background prefetch finds while this page is open.
 let mergeTimer = null;
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes[SIZE_CACHE_KEY]) return;
-  if (!sizes.merge(changes[SIZE_CACHE_KEY].newValue || {})) return;
+  if (area !== 'local') return;
+  if (changes[SIZE_CLEARED_KEY]) {
+    // Cleared in Settings: start over with no sizes.
+    sizes = createSizeService({ http, onChange: persistSizes });
+  } else if (!changes[SIZE_CACHE_KEY] || !sizes.merge(changes[SIZE_CACHE_KEY].newValue || {})) {
+    return;
+  }
   clearTimeout(mergeTimer);
   mergeTimer = setTimeout(() => { if (state.lib && !$('view-library').hidden) render(); }, 2000);
 });
@@ -385,6 +391,7 @@ const PROGRESS = {
 /** @param {{ fresh?: boolean }} [opts] fresh: skip the library loaded at browser start */
 async function start(opts) {
   const fresh = opts?.fresh === true;
+  state.waitingForLogin = false;
   $('refresh').hidden = true;
 
   if (!(await hasPermissions())) {
@@ -399,13 +406,13 @@ async function start(opts) {
 
   const session = await readSession();
   if (!session) {
-    showStatus('You do not appear to be signed in to Steam in this browser.', {
+    showStatus('You do not appear to be signed in to Steam in this browser. Once you sign in, this page continues on its own.', {
       actions: [
         { label: 'Sign in on the Steam store', href: 'https://store.steampowered.com/login/', primary: true },
-        { label: 'I signed in, try again', onClick: start },
         { label: 'Paste session instead', onClick: () => showPaste() },
       ],
     });
+    state.waitingForLogin = true;
     return;
   }
 
@@ -427,13 +434,13 @@ async function start(opts) {
       ] });
     } else if (e instanceof ApiError && e.isAuthError) {
       state.pasted = null;
-      showStatus('Your Steam login has expired. Open the Steam store once so Steam refreshes it, then try again.', {
+      showStatus('Your Steam login has expired. Open the Steam store once so Steam refreshes it, and this page continues on its own.', {
         error: true,
         actions: [
           { label: 'Open the Steam store', href: 'https://store.steampowered.com/', primary: true },
-          { label: 'Try again', onClick: start },
         ],
       });
+      state.waitingForLogin = true;
     } else {
       showStatus(`Something went wrong: ${e.message}`, {
         error: true, actions: [{ label: 'Try again', onClick: start }],
@@ -441,6 +448,25 @@ async function start(opts) {
     }
   }
 }
+
+// ---------------------------------------------------------------- sign-in and sign-out
+// Watch Steam's login cookie while this page is open. On the sign-in or expired screen,
+// continue as soon as a new login appears (Steam refreshes an expired one when the store opens). If the user signs out, drop the library and show the sign-in
+// screen. A pasted login isn't tied to the cookie, so it's left alone.
+chrome.cookies.onChanged.addListener(async ({ cookie, removed, cause }) => {
+  if (cookie.name !== 'steamLoginSecure' || (removed && cause === 'overwrite')) return;
+  if (state.pasted) return;
+  const session = await readCookieSession();
+  if (state.waitingForLogin) {
+    if (session) start();
+    return;
+  }
+  if (!state.lib || session) return;
+  if (state.sizeJob) state.sizeJob.cancel = true;
+  state.lib = null;
+  $('rows').replaceChildren();
+  start();
+});
 
 // ---------------------------------------------------------------- wiring
 function init() {

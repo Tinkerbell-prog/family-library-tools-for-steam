@@ -59,12 +59,14 @@ The content script only adds the **Family Library** button to Steam pages. It re
   or the extension's options in your browser's extension list). Both are off by default:
   - **Load my family library when the browser starts**, so the library page opens instantly. The
     library is kept in memory only and cleared when the browser closes.
-  - **Look up install sizes in the background.** About a minute after the browser starts, it gets
-    your family's game list from Steam and looks up missing sizes at about 10 a minute, most copies
-    first, until every game is cached. It pauses while the library page is loading sizes itself.
+  - **Look up install sizes in the background.** Needs the library option. About a minute after
+    the browser starts, missing sizes for the preloaded library are looked up at about 10 a minute,
+    most copies first, until every game is cached. It pauses while the library page is loading
+    sizes itself.
 
-  Each works on its own. With both on, the size lookups reuse the preloaded library instead of
-  fetching the game list again.
+  Signing out of Steam stops both and clears the library from memory. Settings also has a
+  **Clear saved sizes** button. The cache is public store data that websites can't read, but its
+  list of games reflects your family's library.
 - If the login cookie can't be read, the page lets you paste it instead. The pasted value is kept
   in memory for that tab only and never stored.
 

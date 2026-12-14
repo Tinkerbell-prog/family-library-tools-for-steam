@@ -1,5 +1,6 @@
 /* Family Library Tools for Steam: user settings (options page), in chrome.storage.local.
- * Every setting is off unless the user turns it on. */
+ * Every setting is off unless the user turns it on. Background sizes build on the library
+ * loaded at startup, so they only count as on when that is on too. */
 export const SETTINGS = {
   backgroundLibrary: 'backgroundLibrary',  // load the family library when the browser starts
   backgroundSizes: 'backgroundSizes',      // look up install sizes in the background
@@ -9,7 +10,11 @@ export const SETTINGS = {
 export async function getSettings() {
   let stored = {};
   try { stored = await chrome.storage.local.get(Object.values(SETTINGS)); } catch (_) { /* defaults */ }
-  return Object.fromEntries(Object.entries(SETTINGS).map(([name, key]) => [name, stored[key] === true]));
+  const on = (name) => stored[SETTINGS[name]] === true;
+  return {
+    backgroundLibrary: on('backgroundLibrary'),
+    backgroundSizes: on('backgroundLibrary') && on('backgroundSizes'),
+  };
 }
 
 export async function setSetting(name, on) {

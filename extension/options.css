@@ -6,5 +6,10 @@ h1 { font-size: 16px; margin: 0 0 4px; }
 .opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); cursor: pointer; }
 .opt input { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: #1a9fff; }
 .opt b { display: block; font-weight: 600; }
+.opt:has(input:disabled) { opacity: .5; cursor: not-allowed; }
 .opt small { display: block; margin-top: 2px; font-size: 13px; opacity: .75; }
 .saved { min-height: 1.2em; margin: 8px 0 0; font-size: 13px; opacity: .75; }
+.section { margin-top: 18px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.row { display: flex; align-items: center; gap: 12px; }
+.row .saved { margin: 0; }
+button { font: inherit; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
