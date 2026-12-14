@@ -20,11 +20,27 @@ export const FAMILY_API = 'https://api.steampowered.com/IFamilyGroupsService';
  * @property {FamilyApp[]} apps
  */
 
-/** Pull the persona name out of a steamcommunity.com profile XML document. */
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/** Decode HTML/XML character references in one pass (so "&amp;quot;" stays "&quot;"). */
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, ref) => {
+    if (ref[0] === '#') {
+      const code = ref[1] === 'x' || ref[1] === 'X' ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
+      try { return String.fromCodePoint(code); } catch (_) { return whole; }
+    }
+    return NAMED_ENTITIES[ref.toLowerCase()] ?? whole;
+  });
+}
+
+/**
+ * Pull the persona name out of a steamcommunity.com profile XML document.
+ * Steam HTML-escapes the name even inside CDATA (a quote arrives as &quot;), so decode it.
+ */
 export function parseProfileName(xml) {
   const s = String(xml ?? '');
   const m = s.match(/<steamID><!\[CDATA\[([\s\S]*?)\]\]><\/steamID>/) || s.match(/<steamID>([^<]*)<\/steamID>/);
-  return m ? m[1].trim() : null;
+  return m ? decodeEntities(m[1]).trim() : null;
 }
 
 /**

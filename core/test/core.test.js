@@ -70,6 +70,12 @@ test('parseProfileName', () => {
   assert.equal(parseProfileName('<x/>'), null);
 });
 
+test('parseProfileName decodes escaped characters', () => {
+  assert.equal(parseProfileName('<steamID><![CDATA[&quot;Doc&quot; Brown]]></steamID>'), '"Doc" Brown');
+  assert.equal(parseProfileName('<steamID>Tom &amp; Jerry&#39;s &#x2665;</steamID>'), "Tom & Jerry's ♥");
+  assert.equal(parseProfileName('<steamID><![CDATA[&amp;quot; &bogus; &]]></steamID>'), '&quot; &bogus; &');
+});
+
 // ---------------------------------------------------------------- sizes
 test('parseStorageGb handles common store formats', () => {
   assert.equal(parseStorageGb('<strong>Storage:</strong> 50 GB available space'), 50);
