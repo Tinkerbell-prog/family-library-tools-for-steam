@@ -73,10 +73,10 @@ main{padding:40px 0 24px}
 <main class="wrap">
   <div class="ways">
     <section class="card">
-      <h2>Tip with Ko-fi</h2>
-      <p>One-off tips by card or PayPal. No account needed.</p>
-      <a id="kofi" class="btn" href="#">Open Ko-fi</a>
-      <p id="kofi-note" class="sample" hidden>Ko-fi page coming soon.</p>
+      <h2>Give with Liberapay</h2>
+      <p>Recurring donations by card or PayPal through Liberapay, a nonprofit platform. You pick the amount and can stop anytime.</p>
+      <a id="liberapay" class="btn" href="#">Open Liberapay</a>
+      <p id="liberapay-note" class="sample" hidden>Liberapay page coming soon.</p>
     </section>
 
     <section class="card">
@@ -118,7 +118,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 <script>
 {
   // Donation options. Any value containing "YOUR_" shows as coming soon.
-  const KOFI_URL = 'https://ko-fi.com/YOUR_NAME';
+  const LIBERAPAY_URL = 'https://liberapay.com/FamilyLibraryTools/';
   const COINS = [
     { name: 'Bitcoin', ticker: 'BTC', network: 'Bitcoin network', address: 'YOUR_BTC_ADDRESS' },
     { name: 'Ethereum', ticker: 'ETH', network: 'Ethereum mainnet', address: 'YOUR_ETH_ADDRESS' },
@@ -128,13 +128,13 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
   const isPlaceholder = (v) => !v || v.includes('YOUR_');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const kofi = document.getElementById('kofi');
-  if (isPlaceholder(KOFI_URL)) {
-    kofi.setAttribute('aria-disabled', 'true');
-    kofi.removeAttribute('href');
-    document.getElementById('kofi-note').hidden = false;
+  const liberapay = document.getElementById('liberapay');
+  if (isPlaceholder(LIBERAPAY_URL)) {
+    liberapay.setAttribute('aria-disabled', 'true');
+    liberapay.removeAttribute('href');
+    document.getElementById('liberapay-note').hidden = false;
   } else {
-    kofi.href = KOFI_URL;
+    liberapay.href = LIBERAPAY_URL;
   }
 
   const list = document.getElementById('coins');
