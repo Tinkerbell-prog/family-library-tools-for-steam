@@ -1,16 +1,26 @@
 # Family Library Tools for Steam
 
-An unofficial browser extension for Steam Families. It shows how many copies of each game your
-family owns, so you can see what you can play together at the same time.
+An unofficial browser extension that helps your Steam Family find a game everyone can play
+together.
 
-- **Copy counts:** how many family members own each game. Each copy is one license, so one player at a time.
-- **Filters:** copies at least, exactly or at most N, name search, and an owner checklist (click **Owned by**).
-- **Random picker:** picks a game from the current results, with an optional max install size.
-- **Install sizes:** each game's listed storage requirement, sortable and cached on your device.
-- **CSV export** of the current results.
+In a Steam Family, each copy of a game can only be played by one person at a time. So when the
+family, or a group of friends, wants to jump into something together, the real question is which
+games you own enough copies of.
+
+- **See how many copies you have.** Every game in your family library shows how many members own
+  it, so the ones with enough copies for your group stand out.
+- **Narrow it down.** Show only games with enough copies for everyone playing, search by name, or
+  stick to games owned by certain family members.
+- **Let it pick for you.** Can't decide? The random picker chooses a game from your list. Turn on
+  the install size limit to keep it to quick downloads, so nobody is stuck waiting before the
+  fun starts.
+- **Sort by size or export.** Sort the list by install size, or download it as a CSV file.
 
 Works in Chrome, Brave, Edge and Firefox. Open it from the toolbar icon or the **Family Library**
 button it adds to Steam's web pages.
+
+The same tools are available as a [Millennium plugin](https://github.com/tinkerbell-prog/family-library-tools-for-steam-millennium)
+for the Steam desktop client. Both are built on the same shared code.
 
 Family Library Tools is not affiliated with or endorsed by Valve or Steam.
 
