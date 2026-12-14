@@ -1,0 +1,42 @@
+# Core
+
+The extension's Steam logic. Plain ES modules with no dependencies and no browser-extension or
+DOM APIs, so the same files run in the extension and in Node for the unit tests.
+
+| Module | What it does |
+| --- | --- |
+| `session.js` | Parse a `steamLoginSecure` value or access token into `{ steamid, token }` |
+| `http.js` | Default `fetch` adapter. Callers can pass their own `{ fetchJson, fetchText }` instead |
+| `family-api.js` | Family group, shared library and member names, combined by `loadLibrary()` |
+| `sizes.js` | Listed install size from store `appdetails`, with throttling and a cache the caller persists |
+| `filters.js` | Filter by copies / search / owners, sort, summary counts |
+| `picker.js` | Random pick with an optional size limit |
+| `csv.js` | CSV export |
+| `errors.js` | `ApiError`, `RateLimitedError`, `NotInFamilyError` |
+
+Import everything from `index.js`.
+
+## Usage
+
+```js
+import { createFetchAdapter, createFamilyClient, createSizeService, filterApps, pickRandomApp } from './core/index.js';
+
+const http = createFetchAdapter();                 // or your own { fetchJson, fetchText }
+const family = createFamilyClient(http);
+const sizes = createSizeService({ http, initial: savedEntries, onChange: save });
+
+const lib = await family.loadLibrary(session);     // session = { steamid, token }
+const shown = filterApps(lib.apps, { mode: 'gte', n: 2, ownerIds: null });
+const { app } = await pickRandomApp(shown, { maxGb: 5, sizes });
+```
+
+The caller provides:
+- **The session.** The extension reads the `steamLoginSecure` cookie.
+- **HTTP.** `createFetchAdapter()` works wherever `fetch` can reach Steam.
+- **Size cache storage.** Pass saved entries as `initial` and persist them in `onChange`.
+
+## Design
+
+- Environment-neutral: no `chrome.*`, no `document` or `window`, no `DOMParser`, and no imports
+  from outside this folder. The build copies this folder into the extension package.
+- Tests live in `core/test/`. Run them with `npm test`.

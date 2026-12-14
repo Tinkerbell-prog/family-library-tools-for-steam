@@ -1,0 +1,16 @@
+// Family Library Tools for Steam: shared core.
+// Pure ES modules with no browser-extension or Steam-client APIs, so the same files run in
+// the browser extension, the Millennium plugin and Node (for tests).
+// Hosts supply their own HTTP adapter (see http.js) and storage for the size cache.
+
+export { ApiError, RateLimitedError, NotInFamilyError } from './errors.js';
+export { createFetchAdapter } from './http.js';
+export { parseLoginValue, tokenExpiry } from './session.js';
+export { createFamilyClient, parseProfileName, FAMILY_API } from './family-api.js';
+export {
+  createSizeService, parseStorageGb, gbFromAppDetails, formatSize,
+  SIZE_TTL_MS, SIZE_REQUEST_GAP_MS,
+} from './sizes.js';
+export { filterApps, sortApps, copySummary, ownerCounts } from './filters.js';
+export { pickRandomApp, shuffled, PICK_MAX_LOOKUPS } from './picker.js';
+export { toCsv } from './csv.js';

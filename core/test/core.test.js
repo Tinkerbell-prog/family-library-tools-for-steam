@@ -1,0 +1,187 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  parseLoginValue, tokenExpiry, createFamilyClient, parseProfileName, NotInFamilyError,
+  parseStorageGb, gbFromAppDetails, formatSize, createSizeService, RateLimitedError, ApiError,
+  filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv,
+} from '../index.js';
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const ME = '76561198000000001', SIS = '76561198000000002', DAD = '76561198000000003';
+const JWT = `${b64({ typ: 'JWT', alg: 'EdDSA' })}.${b64({ sub: ME, exp: 1900000000 })}.sig`;
+
+const APPS = [
+  { appid: 1, name: 'Alpha', copies: 3, ownerIds: [ME, SIS, DAD], owners: ['T', 'Sis', 'Dad'] },
+  { appid: 2, name: 'Bravo', copies: 2, ownerIds: [ME, SIS], owners: ['T', 'Sis'] },
+  { appid: 3, name: 'Charlie', copies: 1, ownerIds: [DAD], owners: ['Dad'] },
+  { appid: 4, name: 'Delta', copies: 1, ownerIds: [ME], owners: ['T'] },
+];
+
+// ---------------------------------------------------------------- session
+test('parseLoginValue reads an encoded steamLoginSecure value', () => {
+  assert.deepEqual(parseLoginValue(`${ME}%7C%7C${JWT}`), { steamid: ME, token: JWT });
+});
+test('parseLoginValue reads a bare token using its subject', () => {
+  assert.deepEqual(parseLoginValue(JWT), { steamid: ME, token: JWT });
+});
+test('parseLoginValue rejects junk', () => {
+  assert.equal(parseLoginValue('hello'), null);
+  assert.equal(parseLoginValue(''), null);
+});
+test('tokenExpiry', () => assert.equal(tokenExpiry(JWT), 1900000000));
+
+// ---------------------------------------------------------------- family api
+function fakeHttp(routes) {
+  const calls = [];
+  const find = (url) => {
+    calls.push(url);
+    for (const [frag, val] of routes) if (url.includes(frag)) return typeof val === 'function' ? val(url) : val;
+    throw new ApiError('not found', 404);
+  };
+  return { calls, fetchJson: async (u) => find(u), fetchText: async (u) => find(u) };
+}
+
+test('loadLibrary combines family, apps and member names', async () => {
+  const http = fakeHttp([
+    ['GetFamilyGroupForUser', { response: { family_groupid: '9', family_group: { name: 'Fam', members: [{ steamid: ME }, { steamid: SIS }] } } }],
+    ['GetSharedLibraryApps', { response: { apps: [
+      { appid: 10, name: 'Game', owner_steamids: [ME, SIS] },
+      { appid: 11, name: 'Other', owner_steamids: [DAD] },
+    ] } }],
+    [`/profiles/${ME}/`, '<profile><steamID><![CDATA[T]]></steamID></profile>'],
+    [`/profiles/${SIS}/`, '<profile><steamID>Sis</steamID></profile>'],
+  ]);
+  const lib = await createFamilyClient(http).loadLibrary({ steamid: ME, token: JWT });
+  assert.equal(lib.groupName, 'Fam');
+  assert.deepEqual(lib.memberIds, [ME, SIS, DAD]);
+  assert.equal(lib.members[DAD], DAD, 'unreadable profile falls back to id');
+  assert.deepEqual(lib.apps[0], { appid: 10, name: 'Game', copies: 2, ownerIds: [ME, SIS], owners: ['T', 'Sis'] });
+  assert.ok(http.calls[0].includes(`access_token=${JWT}`));
+});
+
+test('loadLibrary throws NotInFamilyError', async () => {
+  const http = fakeHttp([['GetFamilyGroupForUser', { response: { is_not_member_of_any_group: true } }]]);
+  await assert.rejects(createFamilyClient(http).loadLibrary({ steamid: ME, token: JWT }), NotInFamilyError);
+});
+
+test('parseProfileName', () => {
+  assert.equal(parseProfileName('<steamID><![CDATA[ A & B ]]></steamID>'), 'A & B');
+  assert.equal(parseProfileName('<x/>'), null);
+});
+
+// ---------------------------------------------------------------- sizes
+test('parseStorageGb handles common store formats', () => {
+  assert.equal(parseStorageGb('<strong>Storage:</strong> 50 GB available space'), 50);
+  assert.equal(parseStorageGb('<strong>Hard Drive:</strong> 500 MB HD space'), 500 / 1024);
+  assert.equal(parseStorageGb('Storage: 1,5 GB'), 1.5);
+  assert.equal(parseStorageGb('Hard Disk Space: 1 TB'), 1024);
+  assert.equal(parseStorageGb('OS: Windows 10'), null);
+});
+
+test('gbFromAppDetails tolerates empty requirement arrays', () => {
+  assert.equal(gbFromAppDetails({ 5: { success: true, data: { pc_requirements: [] } } }, 5), null);
+  assert.equal(gbFromAppDetails({ 5: { success: true, data: { pc_requirements: { minimum: 'Storage: 2 GB' } } } }, 5), 2);
+  assert.equal(gbFromAppDetails({ 5: { success: false } }, 5), null);
+});
+
+test('formatSize', () => {
+  assert.equal(formatSize(undefined), '');
+  assert.equal(formatSize({ gb: null, t: 0 }), '?');
+  assert.equal(formatSize({ gb: 0.5, t: 0 }), '512 MB');
+  assert.equal(formatSize({ gb: 4.25, t: 0 }), '4.3 GB');
+  assert.equal(formatSize({ gb: 149.6, t: 0 }), '150 GB');
+});
+
+test('size service caches, throttles, expires and maps rate limits', async () => {
+  let clock = 1_000_000;
+  const slept = [];
+  let saved = null;
+  const http = fakeHttp([['appids=7', { 7: { success: true, data: { pc_requirements: { minimum: 'Storage: 3 GB' } } } }],
+    ['appids=8', () => { throw new ApiError('slow down', 429); }]]);
+  const svc = createSizeService({
+    http, gapMs: 1000, ttlMs: 10_000, now: () => clock,
+    sleep: async (ms) => { slept.push(ms); clock += ms; },
+    onChange: (e) => { saved = e; },
+    initial: { 6: { gb: 1, t: clock - 20_000 }, 9: { gb: 2, t: clock - 1 } },
+  });
+  assert.equal(svc.known(6), undefined, 'stale entry dropped');
+  assert.equal(await svc.lookup(9), 2, 'fresh cache hit');
+  assert.equal(await svc.lookup(7), 3);
+  assert.equal(await svc.lookup(7), 3);
+  assert.equal(http.calls.filter((u) => u.includes('appids=7')).length, 1, 'second lookup cached');
+  assert.equal(saved[7].gb, 3);
+  await assert.rejects(svc.lookup(8), RateLimitedError);
+  assert.deepEqual(slept, [1000], 'waited between the two network lookups');
+});
+
+// ---------------------------------------------------------------- filters
+test('filterApps by copies, query and owners', () => {
+  assert.deepEqual(filterApps(APPS, { mode: 'gte', n: 2 }).map((a) => a.appid), [1, 2]);
+  assert.deepEqual(filterApps(APPS, { mode: 'eq', n: 1 }).map((a) => a.appid), [3, 4]);
+  assert.deepEqual(filterApps(APPS, { mode: 'lte', n: 2 }).map((a) => a.appid), [2, 3, 4]);
+  assert.deepEqual(filterApps(APPS, { query: 'ALP' }).map((a) => a.appid), [1]);
+  assert.deepEqual(filterApps(APPS, { ownerIds: [DAD] }).map((a) => a.appid), [1, 3]);
+  assert.deepEqual(filterApps(APPS, { ownerIds: new Set() }), []);
+});
+
+test('sortApps by copies, name and size', () => {
+  assert.deepEqual(sortApps(APPS).map((a) => a.appid), [1, 2, 3, 4]);
+  assert.deepEqual(sortApps(APPS, { key: 'name', dir: -1 }).map((a) => a.appid), [4, 3, 2, 1]);
+  const sizes = { 1: { gb: 50 }, 2: { gb: null }, 4: { gb: 2 } };
+  const sizeOf = (id) => sizes[id];
+  assert.deepEqual(sortApps(APPS, { key: 'size', dir: 1, sizeOf }).map((a) => a.appid), [4, 1, 2, 3]);
+  assert.deepEqual(sortApps(APPS, { key: 'size', dir: -1, sizeOf }).map((a) => a.appid), [1, 4, 2, 3]);
+});
+
+test('copySummary and ownerCounts', () => {
+  assert.deepEqual(copySummary(APPS), { all: 4, one: 2, two: 1, threePlus: 1 });
+  assert.deepEqual(ownerCounts(APPS), { [ME]: 3, [SIS]: 2, [DAD]: 2 });
+});
+
+// ---------------------------------------------------------------- picker
+function fakeSizes(map) {
+  const cache = {};
+  const looked = [];
+  return {
+    looked,
+    known: (id) => cache[id],
+    lookup: async (id) => { looked.push(id); cache[id] = { gb: map[id] ?? null }; return cache[id].gb; },
+  };
+}
+
+test('pickRandomApp without a limit makes no lookups', async () => {
+  const sizes = fakeSizes({});
+  const r = await pickRandomApp(APPS, { sizes, random: () => 0.6 });
+  assert.equal(r.app.appid, 3);
+  assert.equal(sizes.looked.length, 0);
+});
+
+test('pickRandomApp with a limit only returns games that fit, fairly', async () => {
+  const map = { 1: 50, 2: 3, 3: null, 4: 4 };
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const r = await pickRandomApp(APPS, { maxGb: 5, sizes: fakeSizes(map) });
+    seen.add(r.app.appid);
+  }
+  assert.deepEqual([...seen].sort(), [2, 4]);
+  const withUnknown = new Set();
+  for (let i = 0; i < 200; i++) {
+    withUnknown.add((await pickRandomApp(APPS, { maxGb: 5, allowUnknown: true, sizes: fakeSizes(map) })).app.appid);
+  }
+  assert.deepEqual([...withUnknown].sort(), [2, 3, 4]);
+});
+
+test('pickRandomApp reports none-fit, empty and lookup-limit', async () => {
+  assert.equal((await pickRandomApp([], { maxGb: 5, sizes: fakeSizes({}) })).reason, 'empty');
+  assert.equal((await pickRandomApp(APPS, { maxGb: 1, sizes: fakeSizes({ 1: 9, 2: 9, 3: 9, 4: 9 }) })).reason, 'none-fit');
+  const r = await pickRandomApp(APPS, { maxGb: 1, maxLookups: 2, sizes: fakeSizes({ 1: 9, 2: 9, 3: 9, 4: 9 }) });
+  assert.equal(r.reason, 'lookup-limit');
+  assert.equal(r.lookups, 2);
+});
+
+// ---------------------------------------------------------------- csv
+test('toCsv escapes and includes sizes', () => {
+  const apps = [{ appid: 5, name: 'Say "Hi", World', copies: 1, ownerIds: [ME], owners: ['T'] }];
+  assert.equal(toCsv(apps, () => ({ gb: 1.26 })),
+    'App ID,Game,Copies,Listed size (GB),Owned by\n5,"Say ""Hi"", World",1,1.3,"T"');
+});

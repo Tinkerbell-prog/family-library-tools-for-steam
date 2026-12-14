@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Family Library Tools</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="library.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icons/icon48.png" alt="" class="logo">
+    <div class="titles">
+      <h1>Family Library Tools</h1>
+      <div id="group-name" class="sub">Steam Family library</div>
+    </div>
+    <button id="refresh" class="btn" type="button" hidden>Refresh</button>
+  </header>
+
+  <main>
+    <!-- Library view -->
+    <section id="view-library" hidden>
+      <div id="chips" class="chips"></div>
+
+      <div class="controls">
+        <label>Show games with
+          <select id="mode">
+            <option value="gte">at least</option>
+            <option value="eq">exactly</option>
+            <option value="lte">at most</option>
+          </select>
+        </label>
+        <input id="n" type="number" min="0" value="0" aria-label="Number of copies"> copies
+        <input id="q" type="search" placeholder="Search games">
+        <button id="csv" class="btn" type="button">Export CSV</button>
+        <span id="count" class="muted"></span>
+      </div>
+
+      <div class="picker">
+        <button id="pick" class="btn primary" type="button">Pick a random game</button>
+        <label class="check"><input id="size-on" type="checkbox"> Max install size</label>
+        <span class="size-input">
+          <input id="size-max" type="number" min="0.1" step="0.5" value="5" disabled aria-label="Maximum install size in GB"> GB
+        </span>
+        <label class="check"><input id="size-unknown" type="checkbox" disabled> Allow unknown sizes</label>
+        <span class="spacer"></span>
+        <button id="load-sizes" class="btn" type="button">Load sizes for shown games</button>
+        <span id="size-progress" class="muted"></span>
+      </div>
+      <p class="hint muted">The picker chooses from the games currently shown, so search, copy count and owner filters all apply.
+        Sizes come from each game's listed storage requirement on its store page, so they are estimates.</p>
+
+      <div id="pick-result" class="pick-result" hidden></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th data-k="name" class="sortable">Game</th>
+            <th data-k="copies" class="sortable num">Copies</th>
+            <th data-k="size" class="sortable size">Size</th>
+            <th class="owners-th">
+              <button id="owners-btn" class="th-btn" type="button" aria-haspopup="true" aria-expanded="false">Owned by</button>
+              <div id="owner-menu" class="menu" hidden>
+                <div class="menu-actions">
+                  <button id="owners-all" class="link-btn" type="button">Select all</button>
+                  <button id="owners-none" class="link-btn" type="button">Clear</button>
+                </div>
+                <div id="owner-list"></div>
+                <p class="menu-note muted">Shows games owned by any checked member.</p>
+              </div>
+            </th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" class="status" hidden>No games match these filters.</p>
+    </section>
+
+    <!-- Status / error view -->
+    <section id="view-status" class="status">
+      <div id="status-msg">Loading...</div>
+      <div id="status-extra"></div>
+    </section>
+
+    <!-- Manual fallback -->
+    <section id="view-paste" class="panel" hidden>
+      <h2>Paste your Steam session</h2>
+      <p>The extension could not read your Steam login automatically. As a fallback, press F12 on any
+        <b>store.steampowered.com</b> page, open <b>Application</b> (Chrome, Brave, Edge) or <b>Storage</b> (Firefox)
+        &gt; <b>Cookies</b> &gt; <b>https://store.steampowered.com</b>, and copy the <b>Value</b> of
+        <b>steamLoginSecure</b>.</p>
+      <p class="muted">It is used only in this tab and never saved. Treat it like a password and never share it.</p>
+      <div class="row">
+        <input id="paste" type="password" placeholder="Paste steamLoginSecure value">
+        <button id="paste-go" class="btn" type="button">Use it</button>
+      </div>
+      <p id="paste-err" class="err"></p>
+    </section>
+  </main>
+
+  <footer>
+    <span>Unofficial tool. Not affiliated with or endorsed by Valve or Steam.
+      Your login stays in your browser and is only sent to Steam.</span>
+    <span id="version" class="muted"></span>
+    <span id="donate" hidden><span id="donate-text"></span> <a id="donate-link" target="_blank" rel="noopener">Support this project</a></span>
+  </footer>
+
+  
+  <script type="module" src="library.js"></script>
+</body>
+</html>

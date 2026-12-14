@@ -1,0 +1,18 @@
+{
+  "name": "family-library-tools-for-steam",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Unofficial browser extension for Steam Families: copy counts, owner filters, random picker, CSV export.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test core/test/*.test.js",
+    "build": "node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --no-zip",
+    "sync-core": "node scripts/sync-core.mjs",
+    "version:set": "node scripts/set-version.mjs"
+  }
+}

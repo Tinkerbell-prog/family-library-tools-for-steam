@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy | Family Library Tools for Steam</title>
+<meta name="description" content="Privacy policy for Family Library Tools for Steam, an unofficial browser extension for Steam Families.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131d2a);--ink:light-dark(#14202e,#dce6ef);--muted:light-dark(#566475,#93a1b0);--line:light-dark(#d5dee8,#2a475e);--band:#1b2838}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--band);color:#fff;padding:36px 20px}
+header h1{margin:0 auto;max-width:760px;font-size:clamp(28px,5vw,40px);line-height:1.1}
+header p{margin:10px auto 0;max-width:760px;color:#c7d5e0}
+main{max-width:760px;margin:0 auto;padding:28px 20px 48px}
+h2{font-size:21px;margin:32px 0 8px}
+p,li{color:var(--ink)}
+.muted{color:var(--muted)}
+.summary{border-left:4px solid #1a9fff;padding:4px 0 4px 16px;margin:0 0 8px}
+a{color:#1a7fd0}
+table{width:100%;border-collapse:collapse;margin:8px 0}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Privacy policy</h1>
+  <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 13, 2026.</p>
+</header>
+<main>
+  <p class="summary"><strong>Short version:</strong> the extension collects nothing. Your Steam login stays in your
+    browser and is only ever sent to Steam. There are no analytics, no ads and no servers of ours.</p>
+
+  <h2>What the extension accesses</h2>
+  <table>
+    <tr><th>Data</th><th>Why</th><th>Where it goes</th></tr>
+    <tr><td>Your Steam login cookie (<code>steamLoginSecure</code>)</td>
+        <td>To ask Steam for your family group and shared library on your behalf</td>
+        <td>Only to Steam (api.steampowered.com). Never stored by the extension.</td></tr>
+    <tr><td>Your family group, shared games and member names</td>
+        <td>To show copy counts, owners and filters</td>
+        <td>Shown in the page and kept in memory only while it is open.</td></tr>
+    <tr><td>Public store data for games (listed install size)</td>
+        <td>For the size column and the random picker's size limit</td>
+        <td>Cached in your browser's local extension storage for up to 30 days. Contains no personal data.</td></tr>
+  </table>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>No data is sent to the developer or any third party. The extension only talks to Steam's own websites.</li>
+    <li>No analytics, tracking, advertising or fingerprinting.</li>
+    <li>No selling or sharing of data, because none is collected.</li>
+    <li>No reading of your browsing history or any website other than Steam's.</li>
+  </ul>
+
+  <h2>Manual session paste</h2>
+  <p>If the extension can't read your login automatically, it lets you paste the cookie value yourself. That value is
+    held in memory for the open tab only and discarded when you close it.</p>
+
+  <h2>Donations</h2>
+  <p>The support page links to Ko-fi and lists crypto addresses. Those services have their own privacy policies.
+    The extension itself has no payment features and never asks for payment details or wallet access.</p>
+
+  <h2>Removing your data</h2>
+  <p>Uninstalling the extension deletes its local storage (the install-size cache). Nothing is held anywhere else.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or concerns: open an issue at
+    <a href="https://github.com/YOUR_GITHUB_USER/family-library-tools-for-steam/issues">github.com/YOUR_GITHUB_USER/family-library-tools-for-steam/issues</a>.</p>
+
+  <p class="muted">Family Library Tools is unofficial and not affiliated with or endorsed by Valve or Steam.</p>
+</main>
+<footer><a href="./">Support the project</a></footer>
+</body>
+</html>
