@@ -65,6 +65,8 @@ async def main():
         pg = await ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
         await pg.goto(f"chrome-extension://{ext}/library.html")
         await pg.wait_for_selector("#view-library:not([hidden])")
+        assert await pg.text_content("#count") == "4 of 7 games", "defaults to at least 2 copies"
+        await pg.click("#chips .chip[data-mode=gte][data-n='0']")
         assert await pg.text_content("#count") == "7 of 7 games"
         assert await pg.is_disabled("#size-max") and await pg.input_value("#size-max") == "5"
         # owner menu
