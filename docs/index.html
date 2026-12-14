@@ -48,10 +48,11 @@ code{overflow-wrap:anywhere}
 
 <style>
 main{padding:40px 0 24px}
-.ways{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px;align-items:start}
+.ways{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:780px){.ways{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
 .card h2{font-size:24px;margin-bottom:8px}
+.pref{font-size:16px;font-weight:600;color:var(--muted)}
 .card p{margin:0 0 16px;color:var(--muted)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--accent);color:#fff;font:600 16px "Red Hat Text",sans-serif;text-decoration:none;cursor:pointer}
 .btn:hover{filter:brightness(1.1)}
@@ -74,17 +75,17 @@ main{padding:40px 0 24px}
 <main class="wrap">
   <div class="ways">
     <section class="card">
+      <h2>Donate with crypto <span class="pref">(Preferred)</span></h2>
+      <p>Copy an address into your wallet. Only send each coin on the network shown next to it.</p>
+      <div id="coins"></div>
+      <p id="coin-note" class="sample" hidden>More coins are coming soon.</p>
+    </section>
+
+    <section class="card">
       <h2>Give with Liberapay</h2>
       <p>Recurring donations by card or PayPal through Liberapay, a nonprofit platform. You pick the amount and can stop anytime.</p>
       <a id="liberapay" class="btn" href="#">Open Liberapay</a>
       <p id="liberapay-note" class="sample" hidden>Liberapay page coming soon.</p>
-    </section>
-
-    <section class="card">
-      <h2>Donate with crypto</h2>
-      <p>Copy an address into your wallet. Only send each coin on the network shown next to it.</p>
-      <div id="coins"></div>
-      <p id="coin-note" class="sample" hidden>More coins are coming soon.</p>
     </section>
   </div>
 </main>
