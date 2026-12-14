@@ -83,7 +83,7 @@ main{padding:40px 0 24px}
       <h2>Donate with crypto</h2>
       <p>Copy an address into your wallet. Only send each coin on the network shown next to it.</p>
       <div id="coins"></div>
-      <p id="coin-note" class="sample" hidden>Crypto addresses are placeholders until the wallets are set up.</p>
+      <p id="coin-note" class="sample" hidden>More coins are coming soon.</p>
     </section>
   </div>
 </main>
@@ -120,9 +120,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
   // Donation options. Any value containing "YOUR_" shows as coming soon.
   const LIBERAPAY_URL = 'https://liberapay.com/FamilyLibraryTools/';
   const COINS = [
-    { name: 'Bitcoin', ticker: 'BTC', network: 'Bitcoin network', address: 'YOUR_BTC_ADDRESS' },
-    { name: 'Ethereum', ticker: 'ETH', network: 'Ethereum mainnet', address: 'YOUR_ETH_ADDRESS' },
-    { name: 'Solana', ticker: 'SOL', network: 'Solana network', address: 'YOUR_SOL_ADDRESS' },
+    { name: 'Monero', ticker: 'XMR', network: 'Monero network', address: '87z5qdSpx571Fqs6cHWh8Z1BJTywdkagrKkt8VHNjkKkKqyZPPdpjpPdGXdzCdrGruAugkhnfsjRS3wz15fu4dXxJD4gh1m' },
+    { name: 'Bitcoin', ticker: 'BTC', network: 'Bitcoin network', address: 'bc1q46wy025jp0324km5hpmam2xzs84hh3wszh5x99' },
+    { name: 'Ethereum', ticker: 'ETH', network: 'Ethereum mainnet', address: '0x8610E02B01c3E4c854Af990030c94975f020D45F' },
+    { name: 'Solana', ticker: 'SOL', network: 'Solana network', address: 'BTf4KoRLBa4pKMFUW5dv3tnFwU12xaipiH8yMVcAq5B1' },
   ];
 
   const isPlaceholder = (v) => !v || v.includes('YOUR_');
