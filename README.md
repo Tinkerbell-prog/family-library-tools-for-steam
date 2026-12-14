@@ -14,6 +14,11 @@ button it adds to Steam's web pages.
 
 Family Library Tools is not affiliated with or endorsed by Valve or Steam.
 
+## Support
+
+The extension is free with every feature included. If it saved your family a duplicate purchase,
+you can support it on the [support page](https://tinkerbell-prog.github.io/family-library-tools-for-steam/).
+
 ## Privacy and permissions
 
 No servers, no analytics, no ads and no remote code. The extension talks only to Steam, and your
@@ -73,11 +78,6 @@ docs/         Support page and privacy policy (GitHub Pages)
 scripts/      Build and versioning helpers
 tests/e2e/    Browser test with mocked Steam responses
 ```
-
-## Support
-
-The extension is free with every feature included. If it saved your family a duplicate purchase,
-you can support it on the [support page](https://tinkerbell-prog.github.io/family-library-tools-for-steam/).
 
 ## Security
 
