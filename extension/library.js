@@ -433,6 +433,8 @@ function init() {
     $('donate-text').textContent = SUPPORT_TEXT;
     $('donate-link').href = SUPPORT_URL;
     $('donate').hidden = false;
+    $('donate-top').href = SUPPORT_URL;
+    $('donate-top').hidden = false;
   }
 
   ['mode', 'n', 'q'].forEach((id) => $(id).addEventListener('input', render));
