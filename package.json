@@ -1,6 +1,6 @@
 {
   "name": "family-library-tools-for-steam",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Unofficial browser extension for Steam Families: copy counts, owner filters, random picker, CSV export.",
   "type": "module",
