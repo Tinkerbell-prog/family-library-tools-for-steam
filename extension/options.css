@@ -1,15 +1,33 @@
-:root { color-scheme: light dark; }
-body { margin: 0; padding: 16px 20px 12px; max-width: 560px;
-  font: 14px/1.45 "Motiva Sans", "Segoe UI", system-ui, sans-serif; }
-h1 { font-size: 16px; margin: 0 0 4px; }
-.intro { margin: 0 0 14px; opacity: .75; }
-.opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); cursor: pointer; }
-.opt input { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: #1a9fff; }
-.opt b { display: block; font-weight: 600; }
-.opt:has(input:disabled) { opacity: .5; cursor: not-allowed; }
-.opt small { display: block; margin-top: 2px; font-size: 13px; opacity: .75; }
-.saved { min-height: 1.2em; margin: 8px 0 0; font-size: 13px; opacity: .75; }
-.section { margin-top: 18px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+/* Family Library Tools: settings page, in the same store-like look as the library page. */
+:root {
+  color-scheme: dark;
+  --line: #2a475e;
+  --text: #c6d4df;
+  --muted: #8f98a0;
+  --link: #67c1f5;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.4l3.2 3.2 6.4-7' fill='none' stroke='%233d8bc9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html { background: #1b2838; }
+body { margin: 0; padding: 16px 20px 12px; max-width: 560px; color: var(--text);
+  font: 400 13px/1.45 "Motiva Sans", Arial, Helvetica, sans-serif; }
+h1 { margin: 0 0 4px; font-size: 16px; font-weight: 400; color: #fff; }
+b { font-weight: 500; }
+.intro { margin: 0 0 14px; color: var(--muted); }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 8px; border-top: 1px solid var(--line); cursor: pointer; }
+.opt:hover b { color: #fff; }
+.opt input { appearance: none; flex: none; width: 14px; height: 14px; margin: 2px 0 0; border: 1px solid #858c94; border-radius: 2px;
+  background: transparent no-repeat center / 12px 12px; cursor: inherit; }
+.opt input:checked { background-color: #fff; background-image: var(--tick); border-color: #fff; }
+.opt input:focus-visible { outline: 1px solid #fff; outline-offset: 1px; }
+.opt b { display: block; color: var(--text); }
+.opt:has(input:disabled) { opacity: .5; cursor: default; }
+.opt small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.saved { min-height: 1.2em; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .row { display: flex; align-items: center; gap: 12px; }
 .row .saved { margin: 0; }
-button { font: inherit; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+button { padding: 5px 14px; border: 0; border-radius: 2px; cursor: pointer; font: inherit; line-height: 18px;
+  background: rgba(103, 193, 245, .2); color: var(--link); }
+button:hover:not(:disabled) { background: linear-gradient(-60deg, #417a9b 5%, #67c1f5 95%); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible { outline: 1px solid var(--link); outline-offset: 1px; }

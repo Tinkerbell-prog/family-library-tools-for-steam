@@ -8,79 +8,105 @@
 </head>
 <body>
   <header class="top">
-    <img src="icons/icon48.png" alt="" class="logo">
-    <div class="titles">
-      <h1>Family Library Tools</h1>
-      <div id="group-name" class="sub">Steam Family library</div>
+    <div class="top-inner">
+      <img src="icons/icon48.png" alt="" class="logo">
+      <div class="titles">
+        <h1>Family Library Tools</h1>
+        <div id="group-name" class="sub">Steam Family library</div>
+      </div>
+      <a id="donate-top" class="top-link" target="_blank" rel="noopener" hidden>Support this project</a>
+      <a id="settings" class="top-link" href="#" title="Background loading and saved sizes">Settings</a>
+      <button id="refresh" class="btn" type="button" hidden>Refresh</button>
     </div>
-    <a id="donate-top" class="top-link" target="_blank" rel="noopener" hidden>Support this project</a>
-    <a id="settings" class="top-link" href="#" title="Background loading options">Settings</a>
-    <button id="refresh" class="btn" type="button" hidden>Refresh</button>
   </header>
 
   <main>
-    <!-- Library view -->
-    <section id="view-library" hidden>
-      <div id="chips" class="chips"></div>
-
-      <div class="controls">
-        <label>Show games with
-          <select id="mode">
-            <option value="gte">at least</option>
-            <option value="eq">exactly</option>
-            <option value="lte">at most</option>
+    <!-- Library view: results on the left, filter blocks on the right, like the store's search page -->
+    <section id="view-library" class="layout" hidden>
+      <div class="results-col">
+        <div class="searchbar">
+          <input id="q" type="search" placeholder="Search games" aria-label="Search games">
+          <span class="spacer"></span>
+          <label class="muted" for="sort">Sort by</label>
+          <select id="sort" class="dd">
+            <option value="copies:-1">Most copies</option>
+            <option value="copies:1">Fewest copies</option>
+            <option value="name:1">Name</option>
+            <option value="size:1">Smallest install</option>
+            <option value="size:-1">Largest install</option>
           </select>
-        </label>
-        <input id="n" type="number" min="0" value="2" aria-label="Number of copies"> copies
-        <input id="q" type="search" placeholder="Search games">
-        <button id="csv" class="btn" type="button">Export CSV</button>
-        <span id="count" class="muted"></span>
+        </div>
+        <div class="resultsbar">
+          <span><span id="count"></span> match your filters.</span>
+          <span class="spacer"></span>
+          <button id="csv" class="btn" type="button">Export CSV</button>
+        </div>
+        <div id="rows" class="results"></div>
+        <p id="empty" class="status" hidden>No games match these filters.</p>
       </div>
 
-      <div class="picker">
-        <button id="pick" class="btn primary" type="button">Pick a random game</button>
-        <label class="check"><input id="size-on" type="checkbox"> Max install size</label>
-        <span class="size-input">
-          <input id="size-max" type="number" min="0.1" step="0.5" value="5" disabled aria-label="Maximum install size in GB"> GB
-        </span>
-        <label class="check"><input id="size-unknown" type="checkbox" disabled> Allow unknown sizes</label>
-        <span class="spacer"></span>
-        <button id="load-sizes" class="btn" type="button">Load sizes for shown games</button>
-        <span id="size-progress" class="muted"></span>
-      </div>
-      <p class="hint muted">The picker chooses from the games currently shown, so search, copy count and owner filters all apply.
-        Sizes come from each game's listed storage requirement on its store page, so they are estimates.</p>
+      <aside class="side">
+        <details id="pick-block" class="side-block">
+          <summary class="side-head">Pick a random game</summary>
+          <div class="side-body">
+            <button id="pick" class="btn primary wide" type="button">Pick a random game</button>
+            <label class="cb"><input id="size-on" type="checkbox"> Max install size</label>
+            <div class="size-row">
+              <span>Up to</span>
+              <input id="size-max" class="num" type="number" min="0.1" step="0.5" value="5" disabled aria-label="Maximum install size in GB">
+              <span>GB</span>
+            </div>
+            <label class="cb"><input id="size-unknown" type="checkbox" disabled> Allow unknown sizes</label>
+            <p class="hint">Picks from the games currently shown, so search, copy count and owner filters all apply.</p>
+            <div id="pick-result" class="pick-result" hidden></div>
+          </div>
+        </details>
 
-      <div id="pick-result" class="pick-result" hidden></div>
-
-      <table>
-        <thead>
-          <tr>
-            <th data-k="name" class="sortable">Game</th>
-            <th data-k="copies" class="sortable num">Copies</th>
-            <th data-k="size" class="sortable size">Size</th>
-            <th class="owners-th">
-              <button id="owners-btn" class="th-btn" type="button" aria-haspopup="true" aria-expanded="false">Owned by</button>
-              <div id="owner-menu" class="menu" hidden>
-                <div class="menu-actions">
-                  <button id="owners-all" class="link-btn" type="button">Select all</button>
-                  <button id="owners-none" class="link-btn" type="button">Clear</button>
-                </div>
-                <div id="owner-list"></div>
-                <p class="menu-note muted">Shows games owned by any checked member.</p>
+        <details class="side-block" open>
+          <summary class="side-head">Narrow by copies</summary>
+          <div class="side-body">
+            <div id="chips" class="cb-list"></div>
+            <div class="custom">
+              <label for="mode">Show games with</label>
+              <div class="custom-row">
+                <select id="mode" class="dd">
+                  <option value="gte">at least</option>
+                  <option value="eq">exactly</option>
+                  <option value="lte">at most</option>
+                </select>
+                <input id="n" class="num" type="number" min="0" value="2" aria-label="Number of copies">
+                <span>copies</span>
               </div>
-            </th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <p id="empty" class="status" hidden>No games match these filters.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="side-block" open>
+          <summary class="side-head">Narrow by owner</summary>
+          <div class="side-body">
+            <div id="owner-list" class="cb-list"></div>
+            <button id="owners-all" class="link-btn" type="button" hidden>Show every owner</button>
+          </div>
+        </details>
+
+        <details id="sizes-block" class="side-block">
+          <summary class="side-head">Install sizes</summary>
+          <div class="side-body">
+            <button id="load-sizes" class="btn wide" type="button">Load sizes for shown games</button>
+            <button id="clear-sizes" class="btn wide" type="button">Clear saved sizes</button>
+            <div class="progress muted"><span id="size-spinner" class="spinner" hidden></span><span id="size-progress"></span></div>
+            <p class="hint">Sizes come from each game's listed storage requirement on its store page, so they are estimates.
+              They are saved on this device for 30 days.</p>
+          </div>
+        </details>
+      </aside>
     </section>
 
     <!-- Status / error view -->
     <section id="view-status" class="status">
+      <span id="status-spinner" class="spinner big"></span>
       <div id="status-msg">Loading...</div>
-      <div id="status-extra"></div>
+      <div id="status-extra" class="status-actions"></div>
       <p id="status-tip" class="status-tip" hidden>Want this page to open instantly? Turn on
         <b>Load my family library when the browser starts</b> in <a id="status-tip-link" href="#">Settings</a>.</p>
     </section>
@@ -95,7 +121,7 @@
       <p class="muted">It is used only in this tab and never saved. Treat it like a password and never share it.</p>
       <div class="row">
         <input id="paste" type="password" placeholder="Paste steamLoginSecure value">
-        <button id="paste-go" class="btn" type="button">Use it</button>
+        <button id="paste-go" class="btn primary" type="button">Use it</button>
       </div>
       <p id="paste-err" class="err"></p>
     </section>
@@ -108,7 +134,6 @@
     <span id="donate" hidden><span id="donate-text"></span> <a id="donate-link" target="_blank" rel="noopener">Support this project</a></span>
   </footer>
 
-  
   <script type="module" src="library.js"></script>
 </body>
 </html>

@@ -66,18 +66,24 @@ async def main():
         await pg.goto(f"chrome-extension://{ext}/library.html")
         await pg.wait_for_selector("#view-library:not([hidden])")
         assert await pg.text_content("#count") == "4 of 7 games", "defaults to at least 2 copies"
-        await pg.click("#chips .chip[data-mode=gte][data-n='0']")
+        await pg.check("#chips input[data-mode=gte][data-n='0']")
         assert await pg.text_content("#count") == "7 of 7 games"
         assert await pg.is_disabled("#size-max") and await pg.input_value("#size-max") == "5"
-        # owner menu
-        await pg.click("#owners-btn")
-        await pg.screenshot(path=str(SHOTS / "owner_menu.png"))
-        await pg.uncheck("#owner-list input[value='76561198000000003']")
-        await pg.uncheck("#owner-list input[value='76561198000000002']")
+        # owner filter: nothing checked shows everyone, a checked member narrows to their games
+        await pg.screenshot(path=str(SHOTS / "owner_filter.png"))
+        await pg.check(f"#owner-list input[value='{ME}']")
         assert await pg.text_content("#count") == "5 of 7 games"
-        assert await pg.text_content("#owners-btn") == "Owned by (1 of 3)"
-        await pg.click("#owners-all"); await pg.keyboard.press("Escape")
-        assert await pg.text_content("#count") == "7 of 7 games" and await pg.is_hidden("#owner-menu")
+        await pg.check("#owner-list input[value='76561198000000003']")
+        assert await pg.text_content("#count") == "6 of 7 games", "any checked member"
+        await pg.click("#owners-all")
+        assert await pg.text_content("#count") == "7 of 7 games" and await pg.is_hidden("#owners-all")
+        assert not await pg.is_checked(f"#owner-list input[value='{ME}']")
+        # unchecking a copy shortcut shows every game
+        await pg.check("#chips input[data-mode=eq][data-n='2']")
+        assert await pg.text_content("#count") == "3 of 7 games"
+        await pg.uncheck("#chips input[data-mode=eq][data-n='2']")
+        assert await pg.text_content("#count") == "7 of 7 games"
+        await pg.click("#pick-block summary")
         # picker no limit
         await pg.click("#pick"); await pg.wait_for_selector("#pick-result:not([hidden]) h3")
         assert calls["appdetails"] == 0, "no size lookups without a limit"
@@ -92,18 +98,19 @@ async def main():
             seen.add(await h.text_content() if h else await pg.text_content("#pick-result"))
         assert seen <= {"Stardew Valley", "Valheim", "Kerbal Space Program"} and len(seen) >= 2, seen
         # load all sizes
+        await pg.click("#sizes-block summary")
         await pg.click("#load-sizes")
         async def done():
             return bool(re.search("Loaded|All shown", await pg.text_content("#size-progress") or ""))
         await until(pg, done)
 
-        await pg.click("th[data-k=size]")
-        sizes = [ (await (await r.query_selector("td a")).text_content()) + " " + (await (await r.query_selector("td.size")).text_content()) for r in await pg.query_selector_all("#rows tr")]
+        await pg.select_option("#sort", "size:1")
+        sizes = [ (await (await r.query_selector(".r-name")).text_content()) + " " + (await (await r.query_selector(".r-size")).text_content()) for r in await pg.query_selector_all("#rows .result")]
         assert sizes[0] == "Stardew Valley 500 MB" and sizes[-1] == "Terraria ?", sizes
         await pg.screenshot(path=str(SHOTS / "library.png"), full_page=True)
         # cache persists
         n=calls["appdetails"]; await pg.reload(); await pg.wait_for_selector("#view-library:not([hidden])")
-        assert await pg.text_content("#rows tr td.size") == "500 MB" and calls["appdetails"] == n, "size cache persisted"
+        assert await pg.text_content("#rows .result .r-size") == "500 MB" and calls["appdetails"] == n, "size cache persisted"
         # in-page button on a Steam page opens the library
         sp = await ctx.new_page()
         await ctx.route("https://store.steampowered.com/app/**", lambda r: r.fulfill(body="<html><body>Store</body></html>", content_type="text/html"))

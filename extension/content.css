@@ -6,14 +6,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #1a9fff;
+  background: linear-gradient(90deg, #06bfff 0%, #2d73ff 100%);
   color: #fff;
   border: 0;
-  border-radius: 6px;
+  border-radius: 2px;
   padding: 8px 14px 8px 10px;
-  font: 600 14px "Motiva Sans", Arial, sans-serif;
+  font: 400 14px "Motiva Sans", Arial, Helvetica, sans-serif;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
-#ffc-open-btn:hover { background: #47b2ff; }
+#ffc-open-btn:hover { background: linear-gradient(90deg, #06bfff 30%, #2d73ff 100%); filter: brightness(1.1); }
 #ffc-open-btn img { width: 20px; height: 20px; border-radius: 4px; }

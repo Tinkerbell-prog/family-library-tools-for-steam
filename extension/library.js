@@ -7,7 +7,7 @@ import {
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv, formatSize, sizePrefetchOrder,
 } from './core/index.js';
 import { SUPPORT_URL, SUPPORT_TEXT } from './config.js';
-import { SIZE_CACHE_KEY, SIZE_CLEARED_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache } from './size-store.js';
+import { SIZE_CACHE_KEY, SIZE_CLEARED_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache, clearSizeCache } from './size-store.js';
 import { readCookieSession } from './cookie-session.js';
 import { getSettings } from './settings.js';
 import { readLibraryCache, writeLibraryCache } from './library-cache.js';
@@ -24,7 +24,7 @@ let sizes = createSizeService({ http });
 
 const state = {
   lib: null,            // FamilyLibrary from core
-  ownerSel: null,       // Set of selected steamids, or null for everyone
+  ownerSel: null,       // Set of checked steamids, or null (nothing checked) for everyone
   sortKey: 'copies',
   sortDir: -1,
   pasted: null,         // Session from the manual fallback, memory only
@@ -75,6 +75,7 @@ function show(view) {
 function showStatus(message, { error = false, actions = [], tip = false } = {}) {
   show('view-status');
   $('status-tip').hidden = !tip;
+  $('status-spinner').hidden = error || actions.length > 0;
   const msg = $('status-msg');
   msg.textContent = message;
   msg.className = error ? 'err' : '';
@@ -117,50 +118,52 @@ function setFilter(mode, n) {
   render();
 }
 
-// ---------------------------------------------------------------- owner menu
-function renderOwnerMenu() {
+// ---------------------------------------------------------------- sidebar checkboxes
+/** A checkbox row with a name and its game count, like the store's tag filters. */
+function checkRow(text, count, onChange) {
+  const row = document.createElement('label');
+  row.className = 'cb';
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.addEventListener('change', () => onChange(box.checked));
+  const label = document.createElement('span');
+  label.className = 'label';
+  const name = document.createElement('span');
+  name.textContent = text;
+  const n = document.createElement('i');
+  n.className = 'count';
+  n.textContent = count.toLocaleString();
+  label.append(name, n);
+  row.append(box, label);
+  return { row, box };
+}
+
+// Like the store's tag filters: nothing checked shows every game, and each checked member
+// narrows to the games any of them own.
+function renderOwners() {
   const { memberIds, members, apps } = state.lib;
   const counts = ownerCounts(apps);
   const list = $('owner-list');
   list.replaceChildren();
   const ids = memberIds.slice().sort((a, b) => (members[a] || a).localeCompare(members[b] || b));
   for (const id of ids) {
-    const label = document.createElement('label');
-    const box = document.createElement('input');
-    box.type = 'checkbox';
+    const { row, box } = checkRow(members[id] || id, counts[id] || 0, (on) => {
+      const next = new Set(state.ownerSel ?? []);
+      if (on) next.add(id); else next.delete(id);
+      state.ownerSel = next.size ? next : null;
+      render();
+    });
     box.value = id;
-    box.checked = !state.ownerSel || state.ownerSel.has(id);
-    box.addEventListener('change', onOwnerToggle);
-    const name = document.createElement('span');
-    name.textContent = members[id] || id;
-    const n = document.createElement('span');
-    n.className = 'n';
-    n.textContent = counts[id] || 0;
-    label.append(box, name, n);
-    list.append(label);
+    list.append(row);
   }
 }
 
-function onOwnerToggle() {
-  const checked = [...$('owner-list').querySelectorAll('input:checked')].map((b) => b.value);
-  state.ownerSel = checked.length === state.lib.memberIds.length ? null : new Set(checked);
+function showEveryOwner() {
+  state.ownerSel = null;
   render();
 }
 
-function setAllOwners(on) {
-  state.ownerSel = on ? null : new Set();
-  renderOwnerMenu();
-  render();
-}
-
-function toggleOwnerMenu(open) {
-  const menu = $('owner-menu');
-  const willOpen = open ?? menu.hidden;
-  menu.hidden = !willOpen;
-  $('owners-btn').setAttribute('aria-expanded', String(willOpen));
-}
-
-// ---------------------------------------------------------------- render
+// Copy count shortcuts. Checking one applies it; unchecking it shows every game again.
 function renderChips() {
   const s = copySummary(state.lib.apps);
   const chips = [
@@ -172,18 +175,14 @@ function renderChips() {
   const wrap = $('chips');
   wrap.replaceChildren();
   for (const c of chips) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.dataset.mode = c.mode;
-    b.dataset.n = c.n;
-    const num = document.createElement('b');
-    num.textContent = c.value;
-    b.append(num, document.createTextNode(c.label));
-    b.addEventListener('click', () => setFilter(c.mode, c.n));
-    wrap.append(b);
+    const { row, box } = checkRow(c.label, c.value, (on) => (on ? setFilter(c.mode, c.n) : setFilter('gte', 0)));
+    box.dataset.mode = c.mode;
+    box.dataset.n = c.n;
+    wrap.append(row);
   }
 }
+
+// ---------------------------------------------------------------- render
 
 function capsule(appid, kind = 'capsule_184x69') {
   const img = document.createElement('img');
@@ -200,54 +199,51 @@ function render() {
     key: state.sortKey, dir: state.sortDir, sizeOf: sizes.known,
   });
 
-  document.querySelectorAll('#chips .chip').forEach((c) =>
-    c.classList.toggle('active', c.dataset.mode === f.mode && Number(c.dataset.n) === f.n));
-  const labels = { name: 'Game', copies: 'Copies', size: 'Size' };
-  document.querySelectorAll('th.sortable').forEach((th) => {
-    const k = th.dataset.k;
-    th.textContent = labels[k] + (k === state.sortKey ? (state.sortDir > 0 ? ' ▲' : ' ▼') : '');
+  document.querySelectorAll('#chips input').forEach((box) => {
+    box.checked = box.dataset.mode === f.mode && Number(box.dataset.n) === f.n;
   });
+  document.querySelectorAll('#owner-list input').forEach((box) => {
+    box.checked = !!state.ownerSel?.has(box.value);
+  });
+  $('owners-all').hidden = !state.ownerSel;
+  $('sort').value = `${state.sortKey}:${state.sortDir}`;
 
-  const ob = $('owners-btn');
-  ob.textContent = state.ownerSel ? `Owned by (${state.ownerSel.size} of ${state.lib.memberIds.length})` : 'Owned by';
-  ob.classList.toggle('filtered', !!state.ownerSel);
-
-  $('count').textContent = `${rows.length} of ${state.lib.apps.length} games`;
+  $('count').textContent = `${rows.length.toLocaleString()} of ${state.lib.apps.length.toLocaleString()} games`;
   $('empty').hidden = rows.length > 0;
 
   const frag = document.createDocumentFragment();
   for (const a of rows) {
-    const tr = document.createElement('tr');
+    // The whole row links to the store page, like the store's own search results.
+    const row = document.createElement('a');
+    row.className = 'result';
+    row.href = `https://store.steampowered.com/app/${a.appid}`;
+    row.target = '_blank';
+    row.rel = 'noopener';
 
-    const tdGame = document.createElement('td');
-    const game = document.createElement('div');
-    game.className = 'game';
-    const link = document.createElement('a');
-    link.href = `https://store.steampowered.com/app/${a.appid}`;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = a.name;
-    game.append(capsule(a.appid), link);
-    tdGame.append(game);
+    const main = document.createElement('div');
+    main.className = 'r-main';
+    const name = document.createElement('div');
+    name.className = 'r-name';
+    name.textContent = a.name;
+    const owners = document.createElement('div');
+    owners.className = 'r-owners';
+    owners.textContent = a.owners.join(', ');
+    main.append(name, owners);
 
-    const tdCopies = document.createElement('td');
-    const pill = document.createElement('span');
-    pill.className = `pill c${Math.min(a.copies, 3)}`;
-    pill.textContent = a.copies;
-    tdCopies.append(pill);
-
-    const tdSize = document.createElement('td');
-    tdSize.className = 'size';
+    const size = document.createElement('div');
+    size.className = 'r-size';
     const entry = sizes.known(a.appid);
-    tdSize.textContent = formatSize(entry);
-    if (entry && entry.gb === null) tdSize.title = 'No storage requirement listed on the store page';
+    size.textContent = formatSize(entry);
+    if (entry && entry.gb === null) size.title = 'No storage requirement listed on the store page';
 
-    const tdOwners = document.createElement('td');
-    tdOwners.className = 'owners';
-    tdOwners.textContent = a.owners.join(', ');
+    const copies = document.createElement('div');
+    copies.className = 'r-copies';
+    const num = document.createElement('b');
+    num.textContent = a.copies;
+    copies.append(num, ` ${a.copies === 1 ? 'copy' : 'copies'}`);
 
-    tr.append(tdGame, tdCopies, tdSize, tdOwners);
-    frag.append(tr);
+    row.append(capsule(a.appid), main, size, copies);
+    frag.append(row);
   }
   $('rows').replaceChildren(frag);
 }
@@ -262,6 +258,8 @@ async function loadSizesForShown() {
   const job = { cancel: false };
   state.sizeJob = job;
   btn.textContent = 'Stop';
+  $('clear-sizes').disabled = true;
+  $('size-spinner').hidden = false;
   let done = 0;
   try {
     for (const appid of todo) {
@@ -278,22 +276,43 @@ async function loadSizesForShown() {
   } finally {
     state.sizeJob = null;
     btn.textContent = 'Load sizes for shown games';
+    $('clear-sizes').disabled = state.picking;
+    $('size-spinner').hidden = true;
     render();
   }
 }
 
+let clearedTimer = null;
+async function onClearSizes() {
+  if (state.sizeJob || state.picking) return;
+  const count = Object.keys(await loadSizeCache()).length;
+  // The storage listener above then starts this page over with no sizes.
+  await clearSizeCache();
+  requestPrefetch();
+  const msg = count ? `Cleared ${count} saved ${count === 1 ? 'size' : 'sizes'}.` : 'No sizes were saved.';
+  $('size-progress').textContent = msg;
+  clearTimeout(clearedTimer);
+  clearedTimer = setTimeout(() => {
+    if ($('size-progress').textContent === msg) $('size-progress').textContent = '';
+  }, 4000);
+}
+
 // ---------------------------------------------------------------- random picker
-function showPickMessage(text) {
+function showPickMessage(text, { busy = false } = {}) {
   const box = $('pick-result');
   box.className = 'pick-result msg';
   box.replaceChildren(document.createTextNode(text));
+  if (busy) {
+    const spin = document.createElement('span');
+    spin.className = 'spinner';
+    box.prepend(spin);
+  }
   box.hidden = false;
 }
 
 function showPick(a) {
   const box = $('pick-result');
   box.className = 'pick-result';
-  const info = document.createElement('div');
   const h = document.createElement('h3');
   const link = document.createElement('a');
   link.href = `https://store.steampowered.com/app/${a.appid}`;
@@ -309,21 +328,13 @@ function showPick(a) {
     `owned by ${a.owners.join(', ')}`,
     size && size !== '?' ? `about ${size}` : '',
   ].filter(Boolean).join(' · ');
-  const btns = document.createElement('div');
-  btns.className = 'btns';
-  const again = document.createElement('button');
-  again.type = 'button';
-  again.className = 'btn primary';
-  again.textContent = 'Pick again';
-  again.addEventListener('click', onPick);
   const play = document.createElement('a');
-  play.className = 'btn';
+  play.className = 'btn wide';
   play.href = `steam://run/${a.appid}`;
   play.textContent = 'Play in Steam';
-  btns.append(again, play);
-  info.append(h, meta, btns);
-  box.replaceChildren(capsule(a.appid, 'header'), info);
+  box.replaceChildren(capsule(a.appid, 'header'), h, meta, play);
   box.hidden = false;
+  $('pick').textContent = 'Pick again';
 }
 
 async function onPick() {
@@ -334,12 +345,13 @@ async function onPick() {
 
   state.picking = true;
   $('pick').disabled = true;
+  $('clear-sizes').disabled = true;
   try {
     const r = await pickRandomApp(shownApps(), {
       maxGb,
       allowUnknown: $('size-unknown').checked,
       sizes,
-      onProgress: (n) => showPickMessage(`Checking install sizes... (${n} checked)`),
+      onProgress: (n) => showPickMessage(`Checking install sizes... (${n} checked)`, { busy: true }),
     });
     if (r.lookups) render();
     if (r.app) showPick(r.app);
@@ -351,6 +363,7 @@ async function onPick() {
   } finally {
     state.picking = false;
     $('pick').disabled = false;
+    $('clear-sizes').disabled = !!state.sizeJob;
   }
 }
 
@@ -359,7 +372,8 @@ function showLibrary() {
   $('group-name').textContent = state.lib.groupName;
   state.ownerSel = null;
   $('pick-result').hidden = true;
-  renderOwnerMenu();
+  $('pick').textContent = 'Pick a random game';
+  renderOwners();
   renderChips();
   show('view-library');
   render();
@@ -486,12 +500,12 @@ function init() {
   for (const id of ['settings', 'status-tip-link']) {
     $(id).addEventListener('click', (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); });
   }
-  document.querySelectorAll('th.sortable').forEach((th) => th.addEventListener('click', () => {
-    const key = th.dataset.k;
-    state.sortDir = state.sortKey === key ? -state.sortDir : (key === 'copies' ? -1 : 1);
+  $('sort').addEventListener('change', () => {
+    const [key, dir] = $('sort').value.split(':');
     state.sortKey = key;
+    state.sortDir = dir === '1' ? 1 : -1;
     render();
-  }));
+  });
 
   $('pick').addEventListener('click', onPick);
   $('size-on').addEventListener('change', () => {
@@ -500,13 +514,8 @@ function init() {
     $('size-unknown').disabled = !on;
   });
   $('load-sizes').addEventListener('click', loadSizesForShown);
-
-  $('owners-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleOwnerMenu(); });
-  $('owner-menu').addEventListener('click', (e) => e.stopPropagation());
-  $('owners-all').addEventListener('click', () => setAllOwners(true));
-  $('owners-none').addEventListener('click', () => setAllOwners(false));
-  document.addEventListener('click', () => toggleOwnerMenu(false));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleOwnerMenu(false); });
+  $('clear-sizes').addEventListener('click', onClearSizes);
+  $('owners-all').addEventListener('click', showEveryOwner);
 
   $('paste-go').addEventListener('click', () => {
     const s = parseLoginValue($('paste').value);
