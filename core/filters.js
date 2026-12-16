@@ -10,6 +10,7 @@
  *   games matching ANY of them. 'any' or none = no filter. Games whose categories aren't
  *   known yet are left out until they are (see needsCategories).
  * @property {(appid: number) => (number[]|null|undefined)} [catsOf]  Store categories, for multiplayer.
+ * @property {Set<number>|number[]|null} [appids]  Keep only these games (for "Show them" on what's new). null = all.
  */
 
 /** @typedef {'any'|'multi'|'coop'|'onecopy'} MultiplayerMode */
@@ -87,11 +88,13 @@ export function isNew(app, { now = Date.now(), days = NEW_DAYS } = {}) {
  */
 export function filterApps(apps, {
   mode = 'gte', n = 0, query = '', ownerIds = null, played = 'any', excluded = 'hide',
-  multiplayer = 'any', catsOf = () => undefined,
+  multiplayer = 'any', catsOf = () => undefined, appids = null,
 } = {}) {
   const q = String(query).trim().toLowerCase();
   const owners = ownerIds ? new Set(ownerIds) : null;
+  const only = appids ? new Set(appids) : null;
   return byAvailability(apps, excluded).filter((a) =>
+    (!only || only.has(a.appid)) &&
     (played === 'any' || (played === 'played') === hasPlayed(a)) &&
     (mode === 'gte' ? a.copies >= n : mode === 'lte' ? a.copies <= n : a.copies === n) &&
     (!q || a.name.toLowerCase().includes(q)) &&

@@ -50,6 +50,10 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
         <td>For the size column, the random picker's size limit and the multiplayer filter</td>
         <td>Cached in your browser's local extension storage for up to 30 days. Websites can't read it, but the list of
           games in it reflects your family's library. Clear it any time in the extension's settings.</td></tr>
+    <tr><td>When you last looked at the library</td>
+        <td>To show games that joined your family library since your last visit</td>
+        <td>Two dates per family group (when the newest game you've dismissed, and the newest game the page has shown you,
+          joined the library), saved in your browser's local extension storage. No list of games. Never sent anywhere.</td></tr>
     <tr><td>Your settings (background loading on or off)</td>
         <td>To remember your choices</td>
         <td>Saved in your browser's local extension storage. Never sent anywhere.</td></tr>
@@ -60,7 +64,7 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
     on collections and bundles. It reads only the page address, whether those markers are there, and which games a
     purchase box includes, and sends nothing about the page anywhere.</p>
   <h2>Background loading</h2>
-  <p>The extension's settings have two options, both off unless you turn them on. When either is on, the extension
+  <p>The extension's settings have three options, all off unless you turn them on. When either is on, the extension
     uses your Steam login shortly after your browser starts, without you opening the library page.</p>
   <ul>
     <li><strong>Load my family library when the browser starts</strong> reads your family group, shared games and
@@ -68,8 +72,11 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
     <li><strong>Look up install sizes in the background</strong> (only available with the option above) looks up
       listed install sizes for the games in that library from the Steam store a few at a time and saves them to the
       size cache.</li>
+    <li><strong>Check for new family games in the background</strong> reads your family's game list from Steam shortly
+      after the browser starts and then every 6 hours, compares it with those dates, and shows the
+      number of new games on the extension's toolbar icon. It doesn't keep the list.</li>
   </ul>
-  <p>Both contact only Steam. Turning an option off stops it, and turning off the library option clears the copy held
+  <p>They contact only Steam. Turning an option off stops it, and turning off the library option clears the copy held
     in memory. Signing out of Steam (on both the store and the community site) also stops them and clears what is held
     in memory. They start again the next time you sign in.</p>
 
@@ -84,7 +91,7 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
     <li><strong>Install sizes:</strong> cached in the Steam client's local storage for up to 30 days. As with the
       extension, the list of games in it reflects your family's library. Clear it with <strong>Clear saved
       sizes</strong> on the Family Library page.</li>
-    <li><strong>Settings:</strong> the same two background options live in the plugin's panel in the Millennium plugin
+    <li><strong>Settings:</strong> the library and install size background options live in the plugin's panel in the Millennium plugin
       menu, both off unless you turn them on. Turning an option off stops it, and turning off the library option clears
       the copy held in memory. A library loaded at startup is never written to disk and is gone when Steam closes. The
       settings, and the time you last cleared saved sizes, are saved in Millennium's config file on your computer.</li>

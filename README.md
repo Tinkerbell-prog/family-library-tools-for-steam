@@ -39,9 +39,9 @@ login never leaves Steam's own domains. Full details are in the
 
 | Permission | Why it's needed |
 | --- | --- |
-| `alarms` | Paces background size lookups, only if you turn them on in Settings. |
+| `alarms` | Paces background size lookups and the check for new games, only if you turn them on in Settings. |
 | `cookies` | Reads your own `steamLoginSecure` cookie so it can ask Steam for your family library as you. |
-| `storage` | Caches install sizes and saves your settings on your device. Your login is never stored. |
+| `storage` | Caches install sizes and saves your settings and last visit on your device. Your login is never stored. |
 | `api.steampowered.com` | Steam's family library API: your family group, shared games and who owns them. |
 | `store.steampowered.com` | Game details, used for install sizes and the multiplayer filter. |
 | `steamcommunity.com` | Family members' display names. |
@@ -60,16 +60,23 @@ never written to disk. Steam doesn't list DLC in the family library, so DLC isn'
 - Install sizes come from each game's listed storage requirement, because the family API has no
   size data. They are estimates, and some games list none. Steam allows roughly 200 lookups per
   5 minutes, so lookups are spaced 1.6 s apart and cached for 30 days.
-- Two optional background features live in **Settings** (the link at the top of the library page,
-  or the extension's options in your browser's extension list). Both are off by default:
+- The library page notes games that joined since your last visit. It saves two dates per family
+  (the newest game you've dismissed and the newest it has shown you), not a list of games. Steam gives each game the date
+  of its latest copy, so a new copy of a game you already had counts too, and a game that becomes
+  borrowable without a purchase (for example when someone joins the family) doesn't.
+- Three optional background features live in **Settings** (the link at the top of the library page,
+  or the extension's options in your browser's extension list). All are off by default:
   - **Load my family library when the browser starts**, so the library page opens instantly. The
     library is kept in memory only and cleared when the browser closes.
   - **Look up install sizes in the background.** Needs the library option. About a minute after
     the browser starts, missing sizes for the preloaded library are looked up at about 10 a minute,
     most copies first, until every game is cached. It pauses while the library page is loading
     sizes itself.
+  - **Check for new family games in the background.** Shortly after the browser starts and then
+    every 6 hours, it loads the family's game list (two requests) and shows how many games the
+    library page hasn't shown you yet on the toolbar icon. Opening the library page clears it.
 
-  Signing out of Steam stops both and clears the library from memory. Settings also has a
+  Signing out of Steam stops them and clears the library from memory. Settings also has a
   **Clear saved sizes** button. The cache is public store data that websites can't read, but its
   list of games reflects your family's library.
 - If the login cookie can't be read, the page lets you paste it instead. The pasted value is kept

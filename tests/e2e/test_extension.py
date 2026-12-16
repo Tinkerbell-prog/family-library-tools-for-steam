@@ -109,9 +109,46 @@ async def main():
         await ctx.add_cookies([{"name":"steamLoginSecure","value":f"{ME}%7C%7C{JWT}","domain":"store.steampowered.com","path":"/","secure":True,"httpOnly":True,"sameSite":"None"}])
         SHOTS.mkdir(parents=True, exist_ok=True)
         errors=[]
+        # new games in the background: the first check only saves a mark, then counts on the toolbar icon
+        HADES_MS = APPS[1]["rt_time_acquired"] * 1000
+        badge = lambda: sw.evaluate("chrome.action.getBadgeText({})")
+        mark = lambda: sw.evaluate("chrome.storage.local.get('lastVisit').then((r) => r.lastVisit?.['123'] ?? null)")
+        fire = "chrome.alarms.create('check-new-games', { when: Date.now() + 100 })"
+        await sw.evaluate("chrome.storage.local.set({ backgroundNew: true })")
+        await sw.evaluate(fire)
+        await until(sw, lambda: mark())
+        assert await mark() == HADES_MS, "first check: the newest game's date, nothing counted"
+        assert await badge() == ""
+        await sw.evaluate(f"chrome.storage.local.set({{ lastVisit: {{ '123': {HADES_MS - 86400000} }} }})")
+        await sw.evaluate(fire)
+        await until(sw, lambda: badge())
+        assert await badge() == "1"
         pg = await ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
         await pg.goto(f"chrome-extension://{ext}/library.html")
         await pg.wait_for_selector("#view-library:not([hidden])")
+        assert await badge() == "", "opening the library page clears the count"
+        # since your last visit: a line with the new games, kept until dismissed
+        assert await pg.text_content("#whats-new-text") == "1 game joined your family library since your last visit."
+        await pg.reload(); await pg.wait_for_selector("#view-library:not([hidden])")
+        assert await pg.is_visible("#whats-new"), "a reload keeps it"
+        await pg.click("#whats-new-show")
+        assert await pg.text_content("#count") == "1 of 7 games"
+        assert await pg.text_content("#whats-new-show") == "Show all games"
+        await pg.screenshot(path=str(SHOTS / "whats_new.png"))
+        await pg.click("#whats-new-show")
+        assert await pg.text_content("#count") == "7 of 7 games"
+        await pg.click("#whats-new-dismiss")
+        assert await pg.is_hidden("#whats-new")
+        async def marked(): return await mark() == HADES_MS
+        await until(pg, marked)  # dismissing saves the newest game's date
+        # the toolbar count leaves out games the page already showed
+        await sw.evaluate(f"chrome.storage.local.set({{ lastVisit: {{ '123': {HADES_MS - 86400000} }} }})")
+        await sw.evaluate(fire)
+        await asyncio.sleep(1.5)
+        assert await badge() == "", "shown on the page: no count"
+        await sw.evaluate(f"chrome.storage.local.set({{ lastVisit: {{ '123': {HADES_MS} }} }})")
+        await pg.reload(); await pg.wait_for_selector("#view-library:not([hidden])")
+        assert await pg.is_hidden("#whats-new")
         assert await pg.text_content("#count") == "4 of 7 games", "defaults to at least 2 copies"
         await pg.check("#chips input[data-mode=gte][data-n='0']")
         assert await pg.text_content("#count") == "7 of 7 games"

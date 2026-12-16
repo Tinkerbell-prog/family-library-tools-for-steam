@@ -5,13 +5,14 @@ import {
   createFetchAdapter, parseLoginValue, createFamilyClient, createSizeService,
   ApiError, RateLimitedError, NotInFamilyError,
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv, formatSize, sizePrefetchOrder,
-  isNew, hasPlayed, byAvailability, needsCategories, multiplayerCandidates,
+  isNew, hasPlayed, byAvailability, needsCategories, multiplayerCandidates, newSince, seenMark,
 } from './core/index.js';
 import { SUPPORT_URL, SUPPORT_TEXT } from './config.js';
 import { SIZE_CACHE_KEY, SIZE_CLEARED_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache, clearSizeCache } from './size-store.js';
 import { readCookieSession } from './cookie-session.js';
 import { getSettings } from './settings.js';
 import { readLibraryCache, writeLibraryCache } from './library-cache.js';
+import { readLastVisit, writeLastVisit, writeLastOpened, setToolbarCount } from './last-visit.js';
 
 const STEAM_ORIGINS = [
   'https://store.steampowered.com/*',
@@ -31,6 +32,9 @@ const state = {
   played: 'any',        // 'any' | 'never' | 'played'
   players: new Set(),   // checked multiplayer rows: 'multi' | 'coop' | 'onecopy'; none = any
   avail: new Set(['ok']), // checked availability rows: 'ok' can be borrowed, 'no' can't
+  newIds: new Set(),    // games that joined since the last visit
+  newMark: null,        // what to save as the last visit once they're dismissed
+  onlyNew: false,       // "Show them": only the games in newIds
   pasted: null,         // Session from the manual fallback, memory only
   waitingForLogin: false, // on the sign-in or expired screen; continue when a new login cookie appears
   sizeJob: null,        // { cancel } while "Load sizes" runs
@@ -140,6 +144,7 @@ function currentFilters() {
     excluded: excludedMode(),
     multiplayer: state.players,
     catsOf,
+    appids: state.onlyNew ? state.newIds : null,
   };
 }
 const catsOf = (appid) => sizes.categoriesOf(appid);
@@ -375,7 +380,7 @@ function render() {
     const name = document.createElement('div');
     name.className = 'r-name';
     name.textContent = a.name;
-    if (isNew(a)) {
+    if (isNew(a) || state.newIds.has(a.appid)) {
       const tag = document.createElement('span');
       tag.className = 'r-tag new';
       tag.textContent = 'New';
@@ -412,7 +417,61 @@ function render() {
     frag.append(row);
   }
   $('rows').replaceChildren(frag);
+  renderWhatsNew();
   checkCategories();
+}
+
+// ---------------------------------------------------------------- since your last visit
+// Games whose newest copy joined after the saved mark (one timestamp per family). The mark
+// moves on when the line is dismissed, or right away when nothing is new, so a reload or a
+// refresh shows the same games again until then. The first visit only sets the mark.
+async function checkWhatsNew() {
+  setToolbarCount('');
+  const { apps, groupId } = state.lib;
+  const mark = seenMark(apps) ?? Date.now();
+  const fresh = newSince(apps, await readLastVisit(groupId));
+  state.newIds = new Set(fresh.map((a) => a.appid));
+  state.newMark = mark;
+  state.onlyNew = false;
+  if (!fresh.length) await writeLastVisit(groupId, mark);
+  await writeLastOpened(groupId, mark);  // the toolbar count starts after what's shown here
+}
+
+function renderWhatsNew() {
+  const n = state.newIds.size;
+  $('whats-new').hidden = n === 0;
+  if (!n) return;
+  $('whats-new-text').textContent =
+    `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'} joined your family library since your last visit.`;
+  $('whats-new-show').textContent = state.onlyNew ? 'Show all games' : (n === 1 ? 'Show it' : 'Show them');
+}
+
+// Show only the new games, clearing the other filters so none of them is hidden.
+function toggleOnlyNew() {
+  state.onlyNew = !state.onlyNew;
+  if (state.onlyNew) {
+    $('mode').value = 'gte';
+    $('n').value = 0;
+    $('q').value = '';
+    state.ownerSel = null;
+    state.played = 'any';
+    state.players.clear();
+    state.avail = new Set(['ok']);
+    renderOwners();
+    renderChips();
+    renderMore();
+    renderPlayers();
+    renderAvailability();
+  }
+  render();
+}
+
+async function dismissWhatsNew() {
+  const { groupId } = state.lib;
+  state.newIds = new Set();
+  state.onlyNew = false;
+  render();
+  await writeLastVisit(groupId, state.newMark);
 }
 
 // ---------------------------------------------------------------- sizes
@@ -609,6 +668,7 @@ async function start(opts) {
     state.lib = cached || await family.loadLibrary(session, { onProgress: (step) => showStatus(PROGRESS[step], { tip }) });
     if (keep && !cached) writeLibraryCache(session.steamid, state.lib);
     $('refresh').hidden = false;
+    await checkWhatsNew();
     showLibrary();
     requestPrefetch();
   } catch (e) {
@@ -687,6 +747,8 @@ function init() {
   $('load-sizes').addEventListener('click', loadSizesForShown);
   $('clear-sizes').addEventListener('click', onClearSizes);
   $('owners-all').addEventListener('click', showEveryOwner);
+  $('whats-new-show').addEventListener('click', toggleOnlyNew);
+  $('whats-new-dismiss').addEventListener('click', dismissWhatsNew);
 
   $('paste-go').addEventListener('click', () => {
     const s = parseLoginValue($('paste').value);

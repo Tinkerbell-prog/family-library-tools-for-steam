@@ -7,7 +7,7 @@
 </head>
 <body>
   <h1>Background loading</h1>
-  <p class="intro">Both are off by default. They only talk to Steam, and nothing is sent anywhere else.</p>
+  <p class="intro">All are off by default. They only talk to Steam, and nothing is sent anywhere else.</p>
 
   <label class="opt">
     <input id="backgroundLibrary" type="checkbox">
@@ -26,6 +26,16 @@
       <small>Needs the option above. About a minute after the browser starts, sizes for the games in your
         preloaded library are looked up slowly, most copies first, and saved for 30 days. It pauses while the
         library page is loading sizes and stops once every game is done.</small>
+    </span>
+  </label>
+
+  <label class="opt">
+    <input id="backgroundNew" type="checkbox">
+    <span>
+      <b>Check for new family games in the background</b>
+      <small>Shortly after the browser starts and then every 6 hours, the family's game list is checked. When
+        games have joined since you last looked, their number shows on the toolbar icon. It clears when you
+        open the library page.</small>
     </span>
   </label>
 

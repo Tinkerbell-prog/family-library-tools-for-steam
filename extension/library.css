@@ -80,6 +80,10 @@ select.dd option { color: #dcdedf; background: #417a9b; }
 .resultsbar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 2px 0 6px; background: var(--block);
   color: #fff; font-size: 12px; }
 .resultsbar .btn { font-size: 13px; }
+/* Since your last visit: the store's family banner look, with the family tag's blue as an edge. */
+.whats-new { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 2px; background: var(--block);
+  border-left: 3px solid #47bfff; font-size: 13px; color: #acb2b8; }
+.whats-new .link-btn { align-self: center; font-size: 13px; }
 .results { display: flex; flex-direction: column; gap: 5px; }
 .result { display: flex; align-items: center; gap: 12px; min-height: 69px; padding-right: 12px; background: var(--block); color: inherit; }
 .result:hover { text-decoration: none; background: linear-gradient(90deg, rgba(103, 193, 245, .18), rgba(103, 193, 245, .06)); }

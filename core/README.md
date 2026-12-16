@@ -9,10 +9,11 @@ DOM APIs, so the same files run in the extension and in Node for the unit tests.
 | `http.js` | Default `fetch` adapter. Callers can pass their own `{ fetchJson, fetchText }` instead |
 | `family-api.js` | Family group, shared library and member names, combined by `loadLibrary()`. `mapSharedApp` turns a raw app into a `FamilyApp` (dates, the signed-in user's playtime, `excluded` and its reason) |
 | `sizes.js` | Listed install size and store categories from store `appdetails` (one request gives both), with throttling, one request at a time, and a cache the caller persists. Also `mergeSizeEntries` (combine caches written from two places) and `sizePrefetchOrder` (what to look up ahead of time, most copies first) |
-| `filters.js` | Filter by copies / search / owners / play history / multiplayer (`matchesMultiplayer`, `needsCategories`), sort (including by date added), summary counts, `isNew`. Games that can't be borrowed are hidden unless `excluded` is `'show'` or `'only'` (see `byAvailability`) |
+| `filters.js` | Filter by copies / search / owners / play history / multiplayer (`matchesMultiplayer`, `needsCategories`), an `appids` list, sort (including by date added), summary counts, `isNew`. Games that can't be borrowed are hidden unless `excluded` is `'show'` or `'only'` (see `byAvailability`) |
 | `picker.js` | Random pick with an optional size limit |
 | `csv.js` | CSV export |
 | `store-badge.js` | `familyStatusFor`, `familyBadgeText` and `bundleBadge`: the copy counts and owners to add to Steam's family banner and to the family tag on collection and bundle purchase boxes |
+| `whats-new.js` | `newSince` (games that joined since a saved timestamp, from Steam's latest-copy dates), `seenMark` (the timestamp to save next) and `badgeText` (a toolbar count) |
 | `errors.js` | `ApiError`, `RateLimitedError`, `NotInFamilyError` |
 
 Import everything from `index.js`.

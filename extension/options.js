@@ -6,6 +6,7 @@ const saved = document.getElementById('saved');
 
 const library = document.getElementById('backgroundLibrary');
 const sizes = document.getElementById('backgroundSizes');
+const newGames = document.getElementById('backgroundNew');
 
 // Background sizes need the library loaded at startup: grey them out without it.
 function syncSizes() {
@@ -16,17 +17,20 @@ function syncSizes() {
 const settings = await getSettings();
 library.checked = settings.backgroundLibrary;
 sizes.checked = settings.backgroundSizes;
+newGames.checked = settings.backgroundNew;
 syncSizes();
 
 async function save() {
   syncSizes();
   await setSetting('backgroundLibrary', library.checked);
   await setSetting('backgroundSizes', sizes.checked);
+  await setSetting('backgroundNew', newGames.checked);
   chrome.runtime.sendMessage({ type: 'settingsChanged' }).catch(() => { /* background asleep */ });
   saved.textContent = 'Saved.';
 }
 library.addEventListener('change', save);
 sizes.addEventListener('change', save);
+newGames.addEventListener('change', save);
 
 // ---------------------------------------------------------------- saved sizes
 const clearBtn = document.getElementById('clear-sizes');

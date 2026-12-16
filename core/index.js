@@ -20,4 +20,5 @@ export {
 } from './filters.js';
 export { pickRandomApp, shuffled, PICK_MAX_LOOKUPS } from './picker.js';
 export { toCsv } from './csv.js';
+export { newSince, seenMark, badgeText } from './whats-new.js';
 export { familyStatusFor, familyBadgeText, bundleBadge, DLC_NOTE } from './store-badge.js';

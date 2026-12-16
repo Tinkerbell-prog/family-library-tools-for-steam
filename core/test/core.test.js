@@ -8,7 +8,7 @@ import {
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv,
   mapSharedApp, excludeReasonText, EXCLUDE_REASON_FALLBACK, isNew, NEW_DAYS,
   catsFromAppDetails, matchesMultiplayer, needsCategories, multiplayerCandidates,
-  familyStatusFor, familyBadgeText, bundleBadge, DLC_NOTE,
+  familyStatusFor, familyBadgeText, bundleBadge, DLC_NOTE, newSince, seenMark, badgeText,
 } from '../index.js';
 
 // Trimmed, anonymized GetSharedLibraryApps responses captured 2026-12-15.
@@ -485,4 +485,55 @@ test('bundleBadge gives a copy range and a line per item', () => {
   assert.deepEqual(bundleBadge(lib, [{ appid: 2 }]).lines, ['Bravo: 2 copies (T, Sis)'], 'no DLC note when everything is counted');
   assert.equal(bundleBadge(lib, [{ appid: 99 }, { appid: 5 }]), null, 'nothing counted');
   assert.equal(bundleBadge(null, [{ appid: 1 }]), null);
+});
+
+test('newSince lists games that joined after the mark, newest first', () => {
+  const t = 1_700_000_000_000;
+  const apps = [
+    { appid: 1, name: 'Old', acquiredAt: t - 1000, excluded: false },
+    { appid: 2, name: 'At the mark', acquiredAt: t, excluded: false },
+    { appid: 3, name: 'Newer', acquiredAt: t + 5000, excluded: false },
+    { appid: 4, name: 'Newest', acquiredAt: t + 9000, excluded: false },
+    { appid: 5, name: 'Free', acquiredAt: t + 9000, excluded: true },
+    { appid: 6, name: 'No date', acquiredAt: null, excluded: false },
+  ];
+  assert.deepEqual(newSince(apps, t).map((a) => a.appid), [4, 3], "can't-borrow games and undated ones are left out");
+  assert.deepEqual(newSince(apps, null), [], 'first visit: nothing is new');
+  assert.deepEqual(newSince(apps, 0), []);
+  assert.deepEqual(newSince(apps, t + 9000), []);
+});
+
+test('newSince works on a live response', () => {
+  const apps = fxApps();
+  const mark = seenMark(apps);
+  assert.ok(mark > 0);
+  assert.deepEqual(newSince(apps, mark), [], 'nothing is newer than the newest');
+  const newest = apps.filter((a) => !a.excluded && a.acquiredAt === mark);
+  assert.deepEqual(newSince(apps, mark - 1).map((a) => a.appid).sort(), newest.map((a) => a.appid).sort());
+});
+
+test('seenMark is the newest date, or null', () => {
+  assert.equal(seenMark([{ acquiredAt: 5 }, { acquiredAt: null }, { acquiredAt: 9 }, {}]), 9);
+  assert.equal(seenMark([{ acquiredAt: null }]), null);
+  assert.equal(seenMark([]), null);
+});
+
+test('badgeText', () => {
+  assert.equal(badgeText(0), '');
+  assert.equal(badgeText(-2), '');
+  assert.equal(badgeText(undefined), '');
+  assert.equal(badgeText(3), '3');
+  assert.equal(badgeText(99), '99');
+  assert.equal(badgeText(100), '99+');
+});
+
+test('filterApps keeps only the given appids', () => {
+  const apps = [
+    { appid: 1, name: 'A', copies: 1, ownerIds: [], excluded: false },
+    { appid: 2, name: 'B', copies: 3, ownerIds: [], excluded: false },
+    { appid: 3, name: 'C', copies: 2, ownerIds: [], excluded: true },
+  ];
+  assert.deepEqual(filterApps(apps, { appids: new Set([1, 3]) }).map((a) => a.appid), [1]);
+  assert.deepEqual(filterApps(apps, { appids: [2], mode: 'gte', n: 2 }).map((a) => a.appid), [2]);
+  assert.deepEqual(filterApps(apps, { appids: null }).map((a) => a.appid), [1, 2]);
 });

@@ -1,6 +1,6 @@
 /* Family Library Tools for Steam: background script.
- * Opens the library page from the toolbar icon or the button on Steam pages. Two optional
- * features, both off unless turned on in the extension's options page:
+ * Opens the library page from the toolbar icon or the button on Steam pages. Three optional
+ * features, all off unless turned on in the extension's options page:
  *
  * - Library at startup: when the browser starts, load the family library and keep it in
  *   memory-only session storage, so the library page opens instantly.
@@ -8,8 +8,11 @@
  *   a minute to look up a short batch of install sizes, slower than the library page does, most
  *   copies first. It stops when every game is cached, and steps aside while the library page is
  *   doing its own lookups so the two never add up past Steam's rate limit.
+ * - New games: shortly after the browser starts, then every 6 hours, load the family's game
+ *   list (two requests, no names or sizes) and show how many games joined since the last
+ *   visit to the library page as a count on the toolbar icon.
  *
- * Both stop, and the library and queue held in memory are cleared, when the user signs out of
+ * The first two stop, and the library and queue held in memory are cleared, when the user signs out of
  * Steam on both the store and the community site.
  *
  * It also answers store pages that show Steam's family markers (the "A member of your Steam
@@ -18,11 +21,13 @@
 import {
   createFetchAdapter, createFamilyClient, createSizeService, sizePrefetchOrder,
   ApiError, RateLimitedError, NotInFamilyError, familyStatusFor, familyBadgeText, bundleBadge,
+  mapSharedApp, newSince, seenMark, badgeText,
 } from './core/index.js';
 import { loadSizeCache, saveSizeCache, PAGE_LOOKUP_KEY } from './size-store.js';
 import { readCookieSession } from './cookie-session.js';
 import { getSettings } from './settings.js';
 import { readLibraryCache, writeLibraryCache, clearLibraryCache } from './library-cache.js';
+import { readCountFrom, writeLastVisit, setToolbarCount } from './last-visit.js';
 
 const LIBRARY_URL = chrome.runtime.getURL('library.html');
 const http = createFetchAdapter();
@@ -48,17 +53,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'openLibrary') openLibrary();
   // The library page loaded: rebuild the size queue so it includes new games.
   if (msg.type === 'prefetchSizes') memory().remove(QUEUE_KEY).then(schedulePrefetch);
-  if (msg.type === 'settingsChanged') applySettings({ loadLibraryNow: true });
+  if (msg.type === 'settingsChanged') applySettings({ loadLibraryNow: true, checkNewSoon: true });
 });
 
-chrome.runtime.onStartup.addListener(() => applySettings({ loadLibraryNow: true }));
+chrome.runtime.onStartup.addListener(() => applySettings({ loadLibraryNow: true, checkNewSoon: true }));
 chrome.runtime.onInstalled.addListener(() => applySettings({ loadLibraryNow: false }));
 
-async function applySettings({ loadLibraryNow }) {
+async function applySettings({ loadLibraryNow, checkNewSoon = false }) {
   const s = await getSettings();
   if (!s.backgroundLibrary) await clearLibraryCache();
   else if (loadLibraryNow) await preloadLibrary();
   await schedulePrefetch();
+  await scheduleNewCheck({ soon: checkNewSoon });
 }
 
 // ---------------------------------------------------------------- sign-in and sign-out
@@ -82,6 +88,7 @@ async function onLoginCookieChanged() {
     stopPrefetch();
     await clearLibraryCache();
     await memory().remove(QUEUE_KEY);
+    await setToolbarCount('');  // the new games check skips itself until someone signs in
     return;
   }
   await memory().remove(QUEUE_KEY);  // possibly a different account: rebuild the size queue
@@ -157,6 +164,7 @@ function stopPrefetch() {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) return prefetchBatch();
+  if (alarm.name === NEW_ALARM) return checkNewGames();
 });
 
 let running = false;
@@ -212,4 +220,46 @@ async function prefetchBatch() {
   } finally {
     running = false;
   }
+}
+
+// ---------------------------------------------------------------- new games
+// The library page saves when you last looked (see last-visit.js) and clears the count when it
+// opens. The count is games newer than the last time the page showed them, so it doesn't come
+// back for games you've seen but not dismissed. Signed out, expired or offline: skip and try next time.
+const NEW_ALARM = 'check-new-games';
+const NEW_PERIOD_MIN = 6 * 60;
+
+async function scheduleNewCheck({ soon = false } = {}) {
+  if (!(await getSettings()).backgroundNew) {
+    chrome.alarms.clear(NEW_ALARM);
+    await setToolbarCount('');
+    return;
+  }
+  // Keep a running schedule unless asked to check soon (browser start, setting turned on).
+  if (soon || !(await chrome.alarms.get(NEW_ALARM))) {
+    chrome.alarms.create(NEW_ALARM, { delayInMinutes: 1, periodInMinutes: NEW_PERIOD_MIN });
+  }
+}
+
+async function checkNewGames() {
+  try {
+    if (!(await getSettings()).backgroundNew) { await scheduleNewCheck(); return; }
+    const session = await readCookieSession();
+    if (!session) return;
+    // A library loaded within the hour (store pages, startup) will do; otherwise just the game list.
+    const lib = await readLibraryCache(session.steamid, { maxAgeMs: BANNER_LIBRARY_MAX_AGE_MS });
+    let groupId = lib?.groupId, apps = lib?.apps;
+    if (!lib) {
+      groupId = (await family.getFamilyGroup(session)).groupId;
+      apps = (await family.getSharedApps(session, groupId)).map((a) => mapSharedApp(a));
+    }
+    const seen = await readCountFrom(groupId);
+    if (seen === null) {
+      // First check for this family: start counting from here, so nobody gets "400 new games".
+      await writeLastVisit(groupId, seenMark(apps) ?? Date.now());
+      await setToolbarCount('');
+      return;
+    }
+    await setToolbarCount(badgeText(newSince(apps, seen).length));
+  } catch (_) { /* try again next time */ }
 }

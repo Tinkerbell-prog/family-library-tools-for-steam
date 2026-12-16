@@ -22,6 +22,14 @@
   the range of copies, and hovering it lists each game. Steam doesn't list DLC in the family
   library, so DLC isn't counted. The library is loaded at most once an hour for this and kept in
   memory only.
+- The library page says how many games joined your family library since your last visit, with a
+  link to show just those. It stays until you dismiss it. Only two dates per family are saved (the
+  newest game you've dismissed and the newest the page has shown you), not a list of games. A game that becomes borrowable without
+  a purchase, for example when someone joins the family, keeps its old date and isn't counted.
+- New optional setting, off by default: "Check for new family games in the background". Shortly
+  after the browser starts and then every 6 hours, the family's game list is checked, and the
+  number of games the library page hasn't shown you yet appears on the toolbar icon. Opening the
+  page clears it.
 
 ## 1.1.0 (2026-12-15)
 - The library page now looks like the Steam store's search page, matching the Millennium plugin:
