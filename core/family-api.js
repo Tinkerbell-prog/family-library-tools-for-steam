@@ -126,9 +126,10 @@ export function createFamilyClient(http) {
       family_groupid: groupId,
       include_own: 'true',
       // Excluded games come back flagged (exclude_reason) and are hidden by default in filters.
-      // Free games (reason 3) arrive whatever include_free says, and only this way list every owner.
+      // Free games (reason 3) always arrive, and only this way list every owner.
       include_excluded: 'true',
-      include_free: 'false',
+      // Games only. Steam returns no DLC either way; non-games are tools, demos and soundtracks.
+      // (Steam's request has no include_free field, so it isn't sent.)
       include_non_games: 'false',
       language: 'english',
     });

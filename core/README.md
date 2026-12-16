@@ -12,6 +12,7 @@ DOM APIs, so the same files run in the extension and in Node for the unit tests.
 | `filters.js` | Filter by copies / search / owners / play history / multiplayer (`matchesMultiplayer`, `needsCategories`), sort (including by date added), summary counts, `isNew`. Games that can't be borrowed are hidden unless `excluded` is `'show'` or `'only'` (see `byAvailability`) |
 | `picker.js` | Random pick with an optional size limit |
 | `csv.js` | CSV export |
+| `store-badge.js` | `familyStatusFor`, `familyBadgeText` and `bundleBadge`: the copy counts and owners to add to Steam's family banner and to the family tag on collection and bundle purchase boxes |
 | `errors.js` | `ApiError`, `RateLimitedError`, `NotInFamilyError` |
 
 Import everything from `index.js`.

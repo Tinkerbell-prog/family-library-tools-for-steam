@@ -43,10 +43,15 @@ login never leaves Steam's own domains. Full details are in the
 | `cookies` | Reads your own `steamLoginSecure` cookie so it can ask Steam for your family library as you. |
 | `storage` | Caches install sizes and saves your settings on your device. Your login is never stored. |
 | `api.steampowered.com` | Steam's family library API: your family group, shared games and who owns them. |
-| `store.steampowered.com` | Game details, used for install sizes. |
+| `store.steampowered.com` | Game details, used for install sizes and the multiplayer filter. |
 | `steamcommunity.com` | Family members' display names. |
 
-The content script only adds the **Family Library** button to Steam pages. It reads nothing from them.
+The content script adds the **Family Library** button to Steam pages. On store pages it also adds
+copy counts and owners to Steam's own family markers: the "A member of your Steam Family already
+owns this game" banner, and the "In Steam Family Library" tag on collections and bundles. It reads
+only the page address, whether those markers are there, and which games a purchase box includes.
+To answer store pages, your family library is loaded at most once an hour and kept in memory only,
+never written to disk. Steam doesn't list DLC in the family library, so DLC isn't counted.
 
 ## How it works and known limits
 

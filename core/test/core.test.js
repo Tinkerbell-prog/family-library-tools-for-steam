@@ -8,6 +8,7 @@ import {
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv,
   mapSharedApp, excludeReasonText, EXCLUDE_REASON_FALLBACK, isNew, NEW_DAYS,
   catsFromAppDetails, matchesMultiplayer, needsCategories, multiplayerCandidates,
+  familyStatusFor, familyBadgeText, bundleBadge, DLC_NOTE,
 } from '../index.js';
 
 // Trimmed, anonymized GetSharedLibraryApps responses captured 2026-12-15.
@@ -452,4 +453,36 @@ test('toCsv adds date and playtime, and excluded games only when asked', () => {
     `${CSV_HEADER}\n1,"A",2,,"T; Sis",2026-12-11,2.1,Yes,\n2,"B",1,,"T",2023-12-08,0,No,"Free to play"`);
   assert.equal(toCsv(apps, undefined, { excluded: 'only' }),
     `${CSV_HEADER}\n2,"B",1,,"T",2023-12-08,0,No,"Free to play"`);
+});
+
+// ---------------------------------------------------------------- store badge
+test('familyStatusFor finds a game and its owners', () => {
+  const lib = { apps: APPS };
+  assert.deepEqual(familyStatusFor(lib, '2'), { name: 'Bravo', copies: 2, owners: ['T', 'Sis'], excluded: false, excludeReason: null });
+  assert.equal(familyStatusFor(lib, 999), null, 'not in the library (DLC, for example)');
+  assert.equal(familyStatusFor(null, 1), null);
+  const apps = fxApps();
+  const ex = apps.find((a) => a.excluded);
+  assert.equal(familyStatusFor({ apps }, ex.appid).excludeReason, ex.excludeReason);
+});
+
+test('familyBadgeText', () => {
+  assert.equal(familyBadgeText({ copies: 2, owners: ['Ana', 'Ben'], excluded: false }), '2 copies (Ana, Ben)');
+  assert.equal(familyBadgeText({ copies: 1, owners: ['Ana'], excluded: false }), '1 copy (Ana)');
+  assert.equal(familyBadgeText({ copies: 1, owners: ['Ana'], excluded: true, excludeReason: 'Nope' }), 'Nope');
+  assert.equal(familyBadgeText({ copies: 0, owners: [], excluded: false }), '');
+  assert.equal(familyBadgeText(null), '');
+});
+
+test('bundleBadge gives a copy range and a line per item', () => {
+  const lib = { apps: [...APPS, { appid: 5, name: 'Echo', copies: 2, ownerIds: [ME], owners: ['T'], excluded: true, excludeReason: 'Nope' }] };
+  const b = bundleBadge(lib, [{ appid: 1 }, { appid: 3 }, { appid: 5 }, { appid: 99, name: 'Alpha Season Pass' }]);
+  assert.equal(b.tag, '1–3 copies');
+  assert.deepEqual(b.lines, [
+    'Alpha: 3 copies (T, Sis, Dad)', 'Charlie: 1 copy (Dad)', 'Echo: Nope', 'Alpha Season Pass: not counted', DLC_NOTE,
+  ]);
+  assert.equal(bundleBadge(lib, [{ appid: 3 }, { appid: 4 }]).tag, '1 copy', 'same count for all');
+  assert.deepEqual(bundleBadge(lib, [{ appid: 2 }]).lines, ['Bravo: 2 copies (T, Sis)'], 'no DLC note when everything is counted');
+  assert.equal(bundleBadge(lib, [{ appid: 99 }, { appid: 5 }]), null, 'nothing counted');
+  assert.equal(bundleBadge(null, [{ appid: 1 }]), null);
 });

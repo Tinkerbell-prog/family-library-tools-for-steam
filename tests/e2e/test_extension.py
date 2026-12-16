@@ -51,6 +51,7 @@ async def route(r):
     if "GetFamilyGroupForUser" in u:
         return await r.fulfill(json={"response": {"family_groupid": "123", "family_group": {"name": "The Family", "members": [{"steamid": k} for k in MEMBERS]}}})
     if "GetSharedLibraryApps" in u:
+        calls["library"] = calls.get("library", 0) + 1
         return await r.fulfill(json={"response": {"apps": APPS}})
     if "/api/appdetails" in u:
         calls["appdetails"] += 1
@@ -64,6 +65,40 @@ async def route(r):
         sid = u.split("/profiles/")[1].split("/")[0]
         return await r.fulfill(body=f"<profile><steamID><![CDATA[{MEMBERS[sid]}]]></steamID></profile>", content_type="text/xml")
     return await r.fulfill(status=404, body="")
+# A store page with Steam's family banner (markup and CSS rules from the live store) for any
+# app other than 1, which has no banner.
+BANNER_CSS = """
+body { background: #1b2838; color: #c6d4df; font: 12px Arial, sans-serif; margin: 20px; }
+#game_area_purchase { width: 616px; }
+.game_purchase_area_owned_by_family { height: 40px; padding-inline-start: 46px; position: relative; border-radius: 4px;
+  background-color: rgba( 0, 0, 0, 0.2 ); font-size: 12px; color: #acb2b8; z-index: 0; }
+.game_purchase_area_owned_by_family .family_icon { position: absolute; inset-inline-start: 12px; top: 11px; }
+.game_purchase_area_owned_by_family .family_icon img { height: 16px; filter: brightness(0.75); }
+.game_purchase_area_owned_by_family .family_info { padding-top: 12px; }
+p { margin: 0; }
+.game_area_purchase_game { position: relative; margin-top: 20px; padding: 16px; height: 60px; background: #2a475e; }
+.package_in_library_flag { font-size: 10px; box-shadow: 1px 1px 2px #000000; display: inline-block; position: absolute;
+  top: -8px; inset-inline-start: -6px; height: 18px; line-height: 19px; padding-block: 0; padding-inline: 4px 6px;
+  white-space: nowrap; z-index: 5; text-transform: uppercase; }
+.package_in_library_flag.in_family_library { background: linear-gradient(to right, #47bfff 5%, #1a44c2 60%); color: #eeeeee; }
+.package_in_library_flag > img.icon { height: 10px; }
+"""
+FLAG = '<div class="package_in_library_flag in_family_library"><img class="icon" src="https://store.akamai.steamstatic.com/public/images/v6/ico/ico_familysharing.png"> <span>In Steam Family Library</span></div>'
+# One box for a single game (left alone: the banner covers it) and one collection of two games and a DLC.
+# Steam cuts names off in the collapsed item list; the capsule images keep the full name.
+BOXES = f"""<div class="game_area_purchase_game_wrapper"><div class="game_area_purchase_game" id="single">{FLAG}<h2>Buy the game</h2></div></div>
+<div class="game_area_purchase_game_wrapper"><div class="game_area_purchase_game" id="collection">{FLAG}<h2>Buy the collection</h2>
+<p class="package_contents"><b>Includes 3 items:</b> <a href="https://store.steampowered.com/app/1086940/Baldurs_Gate_3/">Baldur's Gate 3</a>,
+<a href="https://store.steampowered.com/app/367520/Hollow_Knight/">Hollow Knight</a>, <a href="https://store.steampowered.com/app/999998/Season_Pass/">Hollow Knigh</a></p>
+<div class="package_contents_capsule" data-ds-appid="1086940"><img alt="Baldur's Gate 3"></div>
+<div class="package_contents_capsule" data-ds-appid="367520"><img alt="Hollow Knight"></div>
+<div class="package_contents_capsule" data-ds-appid="999998"><img alt="Hollow Knight Season Pass"></div></div></div>"""
+async def store_page(r):
+    if re.search(r"/app/1/?$", r.request.url):
+        return await r.fulfill(body="<html><body>Store</body></html>", content_type="text/html")
+    banner = """<div class="game_purchase_area_owned_by_family"><div class="family_icon"><img src="https://store.akamai.steamstatic.com/public/images/v6/ico/ico_familysharing.png"></div>
+<div class="family_info"><p>A member of your Steam Family already owns this game</p></div></div>"""
+    await r.fulfill(content_type="text/html", body=f"<html><head><style>{BANNER_CSS}</style></head><body><div id=\"game_area_purchase\">{banner}{BOXES}</div></body></html>")
 async def main():
     async with async_playwright() as p:
         ctx = await p.chromium.launch_persistent_context(tempfile.mkdtemp(), headless=True, channel="chromium",
@@ -202,12 +237,40 @@ async def main():
         assert await pg.text_content("#rows .result .r-size") == "500 MB" and calls["appdetails"] == n, "size cache persisted"
         # in-page button on a Steam page opens the library
         sp = await ctx.new_page()
-        await ctx.route("https://store.steampowered.com/app/**", lambda r: r.fulfill(body="<html><body>Store</body></html>", content_type="text/html"))
+        await ctx.route("https://store.steampowered.com/app/**", store_page)
         await sp.goto("https://store.steampowered.com/app/1")
         await sp.wait_for_selector("#ffc-open-btn")
         before = len(ctx.pages)
         await sp.click("#ffc-open-btn"); await asyncio.sleep(1)
         assert len(ctx.pages) > before and ctx.pages[-1].url.endswith("/library.html")
+        # Steam's family banner on a store page gets the copy count and owners, loading the library once
+        assert await sp.locator(".ffc-family").count() == 0, "no banner, nothing added"
+        loads = calls["library"]
+        await sp.goto("https://store.steampowered.com/app/367520/Hollow_Knight/")
+        await sp.wait_for_selector(".family_info .ffc-family")
+        assert await sp.text_content(".family_info p") == "A member of your Steam Family already owns this game · 1 copy (Sis)"
+        await sp.hover(".family_info .ffc-family")
+        assert await sp.text_content(".ffc-store-tip") == "Added by Family Library Tools (unofficial)"
+        await sp.mouse.move(5, 300)
+        # the family tag on a collection's purchase box gets the copy range, with each item on hover
+        await sp.wait_for_selector("#collection .ffc-family")
+        assert await sp.text_content("#collection .ffc-family") == " · 1–2 copies"
+        assert await sp.locator("#single .ffc-family").count() == 0, "a single game's box is left alone"
+        await sp.hover("#collection .package_in_library_flag")
+        tip = await sp.text_content(".ffc-store-tip")
+        assert tip.startswith("Baldur's Gate 3: 2 copies (T, Dad)\nHollow Knight: 1 copy (Sis)\nHollow Knight Season Pass: not counted\n"), tip
+        assert "DLC isn't counted" in tip and tip.endswith("Added by Family Library Tools (unofficial)"), tip
+        await sp.screenshot(path=str(SHOTS / "store_banner.png"), clip={"x": 0, "y": 0, "width": 700, "height": 330})
+        await sp.goto("https://store.steampowered.com/app/1086940/")
+        await sp.wait_for_selector(".family_info .ffc-family")
+        assert "2 copies (T, Dad)" in await sp.text_content(".family_info p")
+        await sp.goto("https://store.steampowered.com/app/440/")
+        await sp.wait_for_selector(".family_info .ffc-family")
+        assert "Free to play" in await sp.text_content(".family_info .ffc-family"), "says why it can't be borrowed"
+        assert calls["library"] == loads + 1, ("one library load for all store pages", calls["library"] - loads)
+        await sp.goto("https://store.steampowered.com/app/999999/")
+        await asyncio.sleep(1)
+        assert await sp.locator(".family_info .ffc-family").count() == 0, "not in the library (DLC, for example): nothing added"
         assert not errors, errors
         print("All e2e checks passed.")
         await ctx.close()

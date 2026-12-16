@@ -30,7 +30,7 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
 <body>
 <header>
   <h1>Privacy policy</h1>
-  <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 14, 2026.</p>
+  <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 15, 2026.</p>
 </header>
 <main>
   <p class="summary"><strong>Short version:</strong> neither the extension nor the plugin collects anything. Your Steam
@@ -44,15 +44,21 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
         <td>Only to Steam (api.steampowered.com). Never stored by the extension.</td></tr>
     <tr><td>Your family group, shared games and member names</td>
         <td>To show copy counts, owners and filters</td>
-        <td>Shown in the page and kept in memory only while it is open.</td></tr>
-    <tr><td>Public store data for games (listed install size)</td>
-        <td>For the size column and the random picker's size limit</td>
+        <td>Shown in the page and kept in memory only while it is open. To add copy counts to Steam's family banner on
+          store pages, a copy is also kept in the browser's memory for up to an hour. Never written to disk.</td></tr>
+    <tr><td>Public store data for games (listed install size and store categories, such as co-op)</td>
+        <td>For the size column, the random picker's size limit and the multiplayer filter</td>
         <td>Cached in your browser's local extension storage for up to 30 days. Websites can't read it, but the list of
           games in it reflects your family's library. Clear it any time in the extension's settings.</td></tr>
     <tr><td>Your settings (background loading on or off)</td>
         <td>To remember your choices</td>
         <td>Saved in your browser's local extension storage. Never sent anywhere.</td></tr>
   </table>
+  <h2>On Steam store pages</h2>
+  <p>On store pages, the extension adds how many copies your family has and who owns them to Steam's own family
+    markers: the "A member of your Steam Family already owns this game" banner, and the "In Steam Family Library" tag
+    on collections and bundles. It reads only the page address, whether those markers are there, and which games a
+    purchase box includes, and sends nothing about the page anywhere.</p>
   <h2>Background loading</h2>
   <p>The extension's settings have two options, both off unless you turn them on. When either is on, the extension
     uses your Steam login shortly after your browser starts, without you opening the library page.</p>

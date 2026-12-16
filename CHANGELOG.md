@@ -16,6 +16,12 @@
   Hover an option to see what it covers. Games are checked only when you use it, about one every
   two seconds, games with the most copies first, and saved with install sizes, so each lookup also
   fills in the game's size.
+- On a store page, Steam's "A member of your Steam Family already owns this game" banner now also
+  says how many copies your family has and who owns them, for example "2 copies (Ana, Ben)", or why
+  the game can't be borrowed. On collections and bundles, the "In Steam Family Library" tag shows
+  the range of copies, and hovering it lists each game. Steam doesn't list DLC in the family
+  library, so DLC isn't counted. The library is loaded at most once an hour for this and kept in
+  memory only.
 
 ## 1.1.0 (2026-12-15)
 - The library page now looks like the Steam store's search page, matching the Millennium plugin:

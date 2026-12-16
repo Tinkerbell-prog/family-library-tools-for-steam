@@ -10,10 +10,14 @@
  *   doing its own lookups so the two never add up past Steam's rate limit.
  *
  * Both stop, and the library and queue held in memory are cleared, when the user signs out of
- * Steam on both the store and the community site. */
+ * Steam on both the store and the community site.
+ *
+ * It also answers store pages that show Steam's family markers (the "A member of your Steam
+ * Family already owns this game" banner and the "In Steam Family Library" tag on purchase boxes)
+ * with the copy counts and owners to add to them. */
 import {
   createFetchAdapter, createFamilyClient, createSizeService, sizePrefetchOrder,
-  ApiError, RateLimitedError, NotInFamilyError,
+  ApiError, RateLimitedError, NotInFamilyError, familyStatusFor, familyBadgeText, bundleBadge,
 } from './core/index.js';
 import { loadSizeCache, saveSizeCache, PAGE_LOOKUP_KEY } from './size-store.js';
 import { readCookieSession } from './cookie-session.js';
@@ -31,8 +35,16 @@ function openLibrary() {
 
 chrome.action.onClicked.addListener(openLibrary);
 
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg) return;
+  if (msg.type === 'familyStatus') {
+    familyStatus(msg.appid).then(sendResponse, () => sendResponse(null));
+    return true;  // answers later
+  }
+  if (msg.type === 'bundleStatus') {
+    bundleStatus(msg.items).then(sendResponse, () => sendResponse(null));
+    return true;
+  }
   if (msg.type === 'openLibrary') openLibrary();
   // The library page loaded: rebuild the size queue so it includes new games.
   if (msg.type === 'prefetchSizes') memory().remove(QUEUE_KEY).then(schedulePrefetch);
@@ -74,6 +86,45 @@ async function onLoginCookieChanged() {
   }
   await memory().remove(QUEUE_KEY);  // possibly a different account: rebuild the size queue
   await applySettings({ loadLibraryNow: true });
+}
+
+// ---------------------------------------------------------------- store page banner
+// Kept in memory-only session storage and reused for an hour, so browsing the store loads
+// the library at most once an hour. Several tabs asking at once share one load.
+const BANNER_LIBRARY_MAX_AGE_MS = 60 * 60 * 1000;
+let bannerLoad = null;
+
+async function libraryForBanner() {
+  const session = await readCookieSession();
+  if (!session) return null;
+  const cached = await readLibraryCache(session.steamid, { maxAgeMs: BANNER_LIBRARY_MAX_AGE_MS });
+  if (cached) return cached;
+  bannerLoad ??= family.loadLibrary(session)
+    .then(async (lib) => { await writeLibraryCache(session.steamid, lib); return lib; })
+    .finally(() => { bannerLoad = null; });
+  return bannerLoad;
+}
+
+/** What to add to Steam's family banner for this game, or null for nothing. */
+async function familyStatus(appid) {
+  if (!/^\d+$/.test(String(appid))) return null;
+  try {
+    const status = familyStatusFor(await libraryForBanner(), appid);
+    const text = familyBadgeText(status);
+    return text ? { ...status, text } : null;
+  } catch (_) { return null; }  // signed out, expired, not in a family or offline: add nothing
+}
+
+/** Copy range and per-item lines for a purchase box's family tag, or null for nothing. */
+async function bundleStatus(items) {
+  if (!Array.isArray(items)) return null;
+  const clean = items
+    .filter((i) => /^\d+$/.test(String(i?.appid)))
+    .slice(0, 50)
+    .map((i) => ({ appid: Number(i.appid), name: String(i.name ?? '').slice(0, 200) }));
+  if (clean.length < 2) return null;
+  try { return bundleBadge(await libraryForBanner(), clean); }
+  catch (_) { return null; }
 }
 
 // ---------------------------------------------------------------- library at startup
