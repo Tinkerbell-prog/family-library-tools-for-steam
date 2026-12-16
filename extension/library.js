@@ -5,7 +5,7 @@ import {
   createFetchAdapter, parseLoginValue, createFamilyClient, createSizeService,
   ApiError, RateLimitedError, NotInFamilyError,
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv, formatSize, sizePrefetchOrder,
-  isNew, hasPlayed, byAvailability,
+  isNew, hasPlayed, byAvailability, needsCategories, multiplayerCandidates,
 } from './core/index.js';
 import { SUPPORT_URL, SUPPORT_TEXT } from './config.js';
 import { SIZE_CACHE_KEY, SIZE_CLEARED_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache, clearSizeCache } from './size-store.js';
@@ -29,6 +29,7 @@ const state = {
   sortKey: 'copies',
   sortDir: -1,
   played: 'any',        // 'any' | 'never' | 'played'
+  players: new Set(),   // checked multiplayer rows: 'multi' | 'coop' | 'onecopy'; none = any
   avail: new Set(['ok']), // checked availability rows: 'ok' can be borrowed, 'no' can't
   pasted: null,         // Session from the manual fallback, memory only
   waitingForLogin: false, // on the sign-in or expired screen; continue when a new login cookie appears
@@ -62,7 +63,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     return;
   }
   clearTimeout(mergeTimer);
-  mergeTimer = setTimeout(() => { if (state.lib && !$('view-library').hidden) render(); }, 2000);
+  mergeTimer = setTimeout(() => { if (state.lib && !$('view-library').hidden) { renderPlayers(); render(); } }, 2000);
 });
 
 // Background size lookups are set in the options page; this only restarts them.
@@ -137,8 +138,11 @@ function currentFilters() {
     ownerIds: state.ownerSel,
     played: state.played,
     excluded: excludedMode(),
+    multiplayer: state.players,
+    catsOf,
   };
 }
+const catsOf = (appid) => sizes.categoriesOf(appid);
 const shownApps = () => filterApps(state.lib.apps, currentFilters());
 
 function setFilter(mode, n) {
@@ -227,6 +231,71 @@ function renderMore() {
   }
 }
 
+// Multiplayer, from store categories. Like the owner list, each checked row adds its games and
+// nothing checked shows every game. Counts appear once every game's categories are known.
+const PLAYER_ROWS = [
+  ['multi', 'Multiplayer', 'Any game you can play with others, on the same team or against each other.'],
+  ['coop', 'Co-op', 'Play on the same team: online, on a LAN or on one screen.'],
+  ['onecopy', 'One copy is enough', 'Split screen on one PC, or Remote Play Together, where the host streams the game to friends. Choose All games under Narrow by copies to include games only one person owns.'],
+];
+function renderPlayers() {
+  const pool = byAvailability(state.lib.apps, excludedMode());
+  const known = needsCategories(pool, catsOf).length === 0;
+  const list = $('players-list');
+  list.replaceChildren();
+  for (const [value, label, tipText] of PLAYER_ROWS) {
+    const count = known ? filterApps(pool, { excluded: 'show', multiplayer: value, catsOf }).length : null;
+    const { row, box } = checkRow(label, count, (on) => {
+      if (on) state.players.add(value); else state.players.delete(value);
+      catBlocked = false;
+      render();
+    });
+    box.dataset.players = value;
+    // A "(?)" marks the explanation, like the store's bundle label.
+    const hint = Object.assign(document.createElement('span'), { className: 'info-tip', textContent: '(?)' });
+    row.querySelector('.label').append(hint);
+    row.dataset.tip = tipText;
+    list.append(row);
+  }
+}
+
+// Look up store categories for the games the other filters show, most copies first like the
+// size lookups, one at a time through the size service (throttled and cached), while a
+// multiplayer row is checked. The list fills in as they arrive.
+let catJob = null;
+let catBlocked = false;  // stopped by an error; tried again when the multiplayer filter changes
+function checkCategories() {
+  if (catJob || catBlocked || !state.players.size || !state.lib || state.lib.apps.length === 0) return;
+  catJob = runCategoryJob().finally(() => { catJob = null; });
+}
+
+async function runCategoryJob() {
+  await null;  // let the render that started this finish first
+  $('players-spinner').hidden = false;
+  $('clear-sizes').disabled = true;
+  let done = 0;
+  try {
+    for (;;) {
+      if (!state.players.size || !state.lib) break;
+      const unknown = multiplayerCandidates(state.lib.apps, currentFilters()).filter((a) => catsOf(a.appid) === undefined);
+      const todo = sortApps(unknown, { key: 'copies', dir: -1 }).map((a) => a.appid);
+      if (!todo.length) break;
+      const mins = Math.ceil((todo.length * sizes.gapMs) / 60000);
+      $('players-progress').textContent = `Checking ${todo.length} ${todo.length === 1 ? 'game' : 'games'}...${todo.length > 30 ? ` (about ${mins} min)` : ''}`;
+      await sizes.lookupCategories(todo[0]);
+      if (++done % 5 === 0) render();
+    }
+    $('players-progress').textContent = '';
+  } catch (e) {
+    catBlocked = true;
+    $('players-progress').textContent = e.message;
+  } finally {
+    $('players-spinner').hidden = true;
+    $('clear-sizes').disabled = !!state.sizeJob || state.picking;
+    if (state.lib) { renderPlayers(); render(); }
+  }
+}
+
 // Like the other lists: each checked row narrows to those games, and nothing checked (or both)
 // shows every game. Starts with only "Can be borrowed" checked, so those games are hidden.
 function excludedMode() {
@@ -245,6 +314,7 @@ function renderAvailability() {
       renderOwners();
       renderChips();
       renderMore();
+      renderPlayers();
       render();
     });
     box.dataset.avail = value;
@@ -280,6 +350,9 @@ function render() {
   });
   document.querySelectorAll('#play-list input').forEach((box) => {
     box.checked = box.dataset.played === state.played;
+  });
+  document.querySelectorAll('#players-list input').forEach((box) => {
+    box.checked = state.players.has(box.dataset.players);
   });
   $('owners-all').hidden = !state.ownerSel;
   $('sort').value = `${state.sortKey}:${state.sortDir}`;
@@ -339,6 +412,7 @@ function render() {
     frag.append(row);
   }
   $('rows').replaceChildren(frag);
+  checkCategories();
 }
 
 // ---------------------------------------------------------------- sizes
@@ -346,7 +420,8 @@ async function loadSizesForShown() {
   const btn = $('load-sizes');
   if (state.sizeJob) { state.sizeJob.cancel = true; return; }
   // Same order as the background lookups: most copies first, whatever the table's sort.
-  const todo = sizePrefetchOrder(shownApps(), sizes.known);
+  // With a multiplayer row checked, this includes games still waiting for their categories.
+  const todo = sizePrefetchOrder(multiplayerCandidates(state.lib.apps, currentFilters()), sizes.known);
   if (!todo.length) { $('size-progress').textContent = 'All shown sizes are loaded.'; return; }
   const job = { cancel: false };
   state.sizeJob = job;
@@ -369,7 +444,7 @@ async function loadSizesForShown() {
   } finally {
     state.sizeJob = null;
     btn.textContent = 'Load sizes for shown games';
-    $('clear-sizes').disabled = state.picking;
+    $('clear-sizes').disabled = state.picking || !!catJob;
     $('size-spinner').hidden = true;
     render();
   }
@@ -377,7 +452,7 @@ async function loadSizesForShown() {
 
 let clearedTimer = null;
 async function onClearSizes() {
-  if (state.sizeJob || state.picking) return;
+  if (state.sizeJob || state.picking || catJob) return;
   const count = Object.keys(await loadSizeCache()).length;
   // The storage listener above then starts this page over with no sizes.
   await clearSizeCache();
@@ -456,7 +531,7 @@ async function onPick() {
   } finally {
     state.picking = false;
     $('pick').disabled = false;
-    $('clear-sizes').disabled = !!state.sizeJob;
+    $('clear-sizes').disabled = !!state.sizeJob || !!catJob;
   }
 }
 
@@ -469,6 +544,7 @@ function showLibrary() {
   renderOwners();
   renderChips();
   renderMore();
+  renderPlayers();
   renderAvailability();
   show('view-library');
   render();

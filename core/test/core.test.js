@@ -7,6 +7,7 @@ import {
   mergeSizeEntries, sizePrefetchOrder,
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv,
   mapSharedApp, excludeReasonText, EXCLUDE_REASON_FALLBACK, isNew, NEW_DAYS,
+  catsFromAppDetails, matchesMultiplayer, needsCategories, multiplayerCandidates,
 } from '../index.js';
 
 // Trimmed, anonymized GetSharedLibraryApps responses captured 2026-12-15.
@@ -14,6 +15,7 @@ import {
 const fixture = (f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8')).response;
 const FX = fixture('shared-apps.json');
 const FX_ALL = fixture('shared-apps-with-excluded.json');
+const DETAILS = JSON.parse(readFileSync(new URL('./fixtures/appdetails-categories.json', import.meta.url), 'utf8'));
 const fxApps = () => FX_ALL.apps.map((a) => mapSharedApp(a));
 const byId = (apps, id) => apps.find((a) => a.appid === id);
 
@@ -178,6 +180,53 @@ test('size service caches, throttles, expires and maps rate limits', async () =>
   assert.deepEqual(slept, [1000], 'waited between the two network lookups');
 });
 
+test('catsFromAppDetails reads category ids from a store response', () => {
+  assert.deepEqual(catsFromAppDetails(DETAILS, 1086940), [2, 1, 9, 38, 48, 22, 62]);
+  assert.deepEqual(catsFromAppDetails(DETAILS, 219890), [2, 29, 62]);
+  assert.deepEqual(catsFromAppDetails(DETAILS, 400), [], 'store page with no categories');
+  assert.equal(catsFromAppDetails(DETAILS, 12345), null, 'no store data');
+  assert.equal(gbFromAppDetails(DETAILS, 1086940), 150);
+});
+
+test('size service keeps categories and refetches older entries saved without them', async () => {
+  const clock = 1_000_000;
+  const http = fakeHttp([['appids=1086940', DETAILS], ['appids=219890', DETAILS]]);
+  const svc = createSizeService({
+    http, gapMs: 0, now: () => clock, sleep: async () => {},
+    // An entry saved before categories were kept, and one with them.
+    initial: { 1086940: { gb: 140, t: clock - 5 }, 219890: { gb: 2, cats: [2], t: clock - 5 } },
+  });
+  assert.equal(svc.categoriesOf(1086940), undefined, 'old entry: categories unknown');
+  assert.equal(await svc.lookup(1086940), 140, 'size still served from the old entry');
+  assert.equal(http.calls.length, 0);
+  assert.deepEqual(await svc.lookupCategories(1086940), [2, 1, 9, 38, 48, 22, 62]);
+  assert.equal(svc.known(1086940).gb, 150, 'size refreshed by the same request');
+  assert.deepEqual(await svc.lookupCategories(219890), [2], 'cached categories used');
+  assert.deepEqual(await svc.lookupCategories(1086940), [2, 1, 9, 38, 48, 22, 62]);
+  assert.equal(http.calls.length, 1, 'one request in all');
+});
+
+test('size service sends one store request at a time', async () => {
+  let clock = 10_000;
+  const slept = [];
+  const http = fakeHttp([['appids=', DETAILS]]);
+  const svc = createSizeService({
+    http, gapMs: 1000, now: () => clock,
+    sleep: async (ms) => { slept.push(ms); clock += ms; },
+  });
+  await Promise.all([svc.lookup(1086940), svc.lookupCategories(219890), svc.lookup(400)]);
+  assert.deepEqual(slept, [1000, 1000], 'each request waited its turn');
+});
+
+test('size service shares one request between callers asking for the same game', async () => {
+  const http = fakeHttp([['appids=', DETAILS]]);
+  const svc = createSizeService({ http, gapMs: 0, sleep: async () => {} });
+  const [gb, cats] = await Promise.all([svc.lookup(1086940), svc.lookupCategories(1086940)]);
+  assert.equal(gb, 150);
+  assert.deepEqual(cats, [2, 1, 9, 38, 48, 22, 62]);
+  assert.equal(http.calls.length, 1);
+});
+
 test('mergeSizeEntries keeps the newer lookup and drops expired ones', () => {
   const now = 100_000;
   const a = { 1: { gb: 1, t: now - 50 }, 2: { gb: 2, t: now - 10 }, 3: { gb: 3, t: now - 99_999 } };
@@ -230,6 +279,49 @@ test('filterApps default hides excluded games and changes nothing else', () => {
   assert.equal(only.length + shown.length, apps.length);
   // Apps without the new fields (older cached libraries) behave as before.
   assert.deepEqual(filterApps(APPS), APPS);
+});
+
+test('matchesMultiplayer by store category', () => {
+  const bg3 = catsFromAppDetails(DETAILS, 1086940), solo = catsFromAppDetails(DETAILS, 219890);
+  assert.equal(matchesMultiplayer(solo, 'any'), true);
+  assert.equal(matchesMultiplayer(undefined, 'any'), true);
+  assert.equal(matchesMultiplayer(bg3, 'coop'), true);
+  assert.equal(matchesMultiplayer(bg3, 'onecopy'), false, 'online and LAN co-op need a copy each');
+  assert.equal(matchesMultiplayer(bg3, 'multi'), true);
+  assert.equal(matchesMultiplayer(solo, 'multi'), false);
+  assert.equal(matchesMultiplayer([2, 1, 9], 'coop'), true, 'plain co-op with no place (Borderlands 2)');
+  assert.equal(matchesMultiplayer([36], 'coop'), false, 'online PvP is not co-op');
+  assert.equal(matchesMultiplayer([37], 'onecopy'), true, 'split screen PvP');
+  assert.equal(matchesMultiplayer([2, 44], 'onecopy'), true, 'Remote Play Together');
+  assert.equal(matchesMultiplayer([2, 44], 'multi'), false, 'Remote Play Together alone is not multiplayer');
+  assert.equal(matchesMultiplayer([36], 'multi'), true);
+  assert.equal(matchesMultiplayer([44], ['coop', 'onecopy']), true, 'several: any of them');
+  assert.equal(matchesMultiplayer([2], ['coop', 'onecopy']), false);
+  assert.equal(matchesMultiplayer(undefined, []), true, 'none checked: no filter');
+  assert.equal(matchesMultiplayer(undefined, new Set(['any'])), true);
+  assert.equal(matchesMultiplayer(null, 'multi'), false, 'no store data');
+  assert.equal(matchesMultiplayer(undefined, 'multi'), false, 'not looked up yet');
+});
+
+test('filterApps multiplayer leaves out games with unknown categories', () => {
+  const cats = { 1: [1, 38], 2: [2], 3: null };  // 4 not looked up yet
+  const catsOf = (id) => cats[id];
+  assert.deepEqual(filterApps(APPS, { multiplayer: 'multi', catsOf }).map((a) => a.appid), [1]);
+  assert.deepEqual(filterApps(APPS, { multiplayer: 'any', catsOf }), APPS);
+  assert.deepEqual(filterApps(APPS, { multiplayer: 'coop' }), [], 'no categories known');
+  assert.deepEqual(needsCategories(APPS, catsOf), [4]);
+  const more = { ...cats, 2: [44] };
+  assert.deepEqual(filterApps(APPS, { multiplayer: new Set(['coop', 'onecopy']), catsOf: (id) => more[id] }).map((a) => a.appid), [1, 2],
+    'checked rows add up');
+});
+
+test('multiplayerCandidates keeps matches and games still waiting for categories', () => {
+  const cats = { 1: [1, 38], 2: [2], 3: null };  // 4 not looked up yet
+  const catsOf = (id) => cats[id];
+  assert.deepEqual(multiplayerCandidates(APPS, { multiplayer: 'multi', catsOf }).map((a) => a.appid), [1, 4]);
+  assert.deepEqual(multiplayerCandidates(APPS, { multiplayer: 'multi', catsOf, mode: 'eq', n: 1 }).map((a) => a.appid), [4],
+    'other filters still apply');
+  assert.deepEqual(multiplayerCandidates(APPS, { catsOf }), APPS, 'no multiplayer filter: every shown game');
 });
 
 test('filterApps played filter uses the signed-in user\'s history', () => {

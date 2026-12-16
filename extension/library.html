@@ -58,7 +58,7 @@
               <span>GB</span>
             </div>
             <label class="cb"><input id="size-unknown" type="checkbox" disabled> Allow unknown sizes</label>
-            <p class="hint">Picks from the games currently shown, so search, copy count and owner filters all apply.</p>
+            <p class="hint">Picks from the games currently shown, so every filter applies.</p>
             <div id="pick-result" class="pick-result" hidden></div>
           </div>
         </details>
@@ -87,6 +87,15 @@
           <div class="side-body">
             <div id="owner-list" class="cb-list"></div>
             <button id="owners-all" class="link-btn" type="button" hidden>Show every owner</button>
+          </div>
+        </details>
+
+        <details class="side-block" open>
+          <summary class="side-head">Narrow by number of players</summary>
+          <div class="side-body">
+            <div id="players-list" class="cb-list"></div>
+            <div class="progress muted"><span id="players-spinner" class="spinner" hidden></span><span id="players-progress"></span></div>
+            <p class="hint">From each game's store page, checked as needed and saved with install sizes.</p>
           </div>
         </details>
 

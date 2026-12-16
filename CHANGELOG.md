@@ -11,6 +11,11 @@
 - New "Never played by you" and "Played by you" filters.
 - CSV export adds columns at the end: date added, your playtime in hours, whether the game can be
   borrowed and why not. The export follows the availability filter.
+- New "Narrow by number of players" filter: Multiplayer, Co-op, and One copy is enough (split screen
+  or Remote Play Together), from each game's store page. Checked options add up, like the owner list.
+  Hover an option to see what it covers. Games are checked only when you use it, about one every
+  two seconds, games with the most copies first, and saved with install sizes, so each lookup also
+  fills in the game's size.
 
 ## 1.1.0 (2026-12-15)
 - The library page now looks like the Steam store's search page, matching the Millennium plugin:

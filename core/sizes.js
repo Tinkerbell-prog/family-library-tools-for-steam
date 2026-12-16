@@ -5,8 +5,13 @@ import { ApiError, RateLimitedError } from './errors.js';
  * each game lists on its store page (store.steampowered.com/api/appdetails).
  * These are the developer's listed numbers, so treat them as estimates.
  *
+ * The same lookup also gives the game's store categories (multi-player, co-op and so on),
+ * kept with the size so the multiplayer filter needs no extra requests.
+ *
  * @typedef {object} SizeEntry
  * @property {number|null} gb  Listed size in GB, or null if the store lists none.
+ * @property {number[]|null} [cats]  Store category ids, null if the store has no page for it.
+ *   Missing on entries saved before categories were kept: those count as not looked up yet.
  * @property {number}      t   When it was looked up (ms since epoch).
  */
 
@@ -38,6 +43,14 @@ export function gbFromAppDetails(json, appid) {
     if (gb !== null) return gb;
   }
   return null;
+}
+
+/** Store category ids from an appdetails JSON response, or null if the store has no data. */
+export function catsFromAppDetails(json, appid) {
+  const entry = json?.[String(appid)];
+  if (!entry?.success || !entry.data) return null;
+  const cats = Array.isArray(entry.data.categories) ? entry.data.categories : [];
+  return cats.map((c) => Number(c?.id)).filter(Number.isFinite);
 }
 
 /** "500 MB", "4.5 GB", "150 GB", "?" (none listed) or "" (not looked up). */
@@ -117,28 +130,53 @@ export function createSizeService({
     if (e && typeof e.t === 'number' && now() - e.t < ttlMs) entries[id] = e;
   }
   let last = 0;
+  let queue = Promise.resolve();  // one store request at a time, even with several callers
+  const inFlight = new Map();       // appid -> pending request, so two callers share one
 
   /** Cached entry, or undefined if never looked up. */
   const known = (appid) => entries[String(appid)];
+
+  /** Store categories: ids, null if the store has none, undefined if not looked up yet. */
+  const categoriesOf = (appid) => known(appid)?.cats;
+
+  /** Fetch a game's store details and cache its size and categories. */
+  function fetchDetails(appid) {
+    const key = String(appid);
+    if (inFlight.has(key)) return inFlight.get(key);
+    const run = queue.then(async () => {
+      const wait = last + gapMs - now();
+      if (wait > 0) await sleep(wait);
+      last = now();
+      let json;
+      try {
+        json = await http.fetchJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=english`);
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 429 || e.status === 403)) throw new RateLimitedError();
+        throw e;
+      }
+      const entry = { gb: gbFromAppDetails(json, appid), cats: catsFromAppDetails(json, appid), t: now() };
+      entries[String(appid)] = entry;
+      onChange?.(entries);
+      return entry;
+    });
+    queue = run.catch(() => {});
+    inFlight.set(key, run);
+    run.then(() => inFlight.delete(key), () => inFlight.delete(key));
+    return run;
+  }
 
   /** Look up a size (uses the cache first). Resolves to GB or null. */
   async function lookup(appid) {
     const hit = known(appid);
     if (hit) return hit.gb;
-    const wait = last + gapMs - now();
-    if (wait > 0) await sleep(wait);
-    last = now();
-    let json;
-    try {
-      json = await http.fetchJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=english`);
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 429 || e.status === 403)) throw new RateLimitedError();
-      throw e;
-    }
-    const gb = gbFromAppDetails(json, appid);
-    entries[String(appid)] = { gb, t: now() };
-    onChange?.(entries);
-    return gb;
+    return (await fetchDetails(appid)).gb;
+  }
+
+  /** Look up store categories (uses the cache first, re-fetching older entries saved without them). */
+  async function lookupCategories(appid) {
+    const cats = categoriesOf(appid);
+    if (cats !== undefined) return cats;
+    return (await fetchDetails(appid)).cats;
   }
 
   /**
@@ -154,5 +192,5 @@ export function createSizeService({
     return changed;
   }
 
-  return { known, lookup, merge, entries: () => ({ ...entries }), gapMs };
+  return { known, lookup, categoriesOf, lookupCategories, merge, entries: () => ({ ...entries }), gapMs };
 }

@@ -112,7 +112,7 @@ select.dd option { color: #dcdedf; background: #417a9b; }
 .size-row:has(input:disabled) { color: var(--muted); }
 .custom { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .progress { display: flex; align-items: center; font-size: 12px; }
-.progress:has(#size-progress:empty) { display: none; }
+.progress:has(#size-progress:empty), .progress:has(#players-progress:empty) { display: none; }
 
 /* Checkbox rows like the store's filter lists: a grey outlined square that turns white with a
    blue tick, on a row that lights up blue. */
@@ -160,3 +160,7 @@ select.dd option { color: #dcdedf; background: #417a9b; }
 
 footer { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 10px 24px;
   border-top: 1px solid var(--line); background: #131c27; color: var(--muted); font-size: 12px; }
+
+/* "(?)" after a label that has a tooltip, as on the store's bundle label (.bundle_label_tooltip). */
+.info-tip { color: #8f98a0; font-size: 12px; vertical-align: baseline; cursor: default; }
+.cb:has(input:checked) .info-tip { color: #d8ecfb; }

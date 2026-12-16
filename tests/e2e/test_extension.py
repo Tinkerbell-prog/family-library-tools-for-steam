@@ -41,6 +41,10 @@ APPS[0].update(rt_time_acquired=NOW - 400 * 86400, rt_last_played=NOW - 86400, r
 REQS = {413150: "<strong>Storage:</strong> 500 MB available space", 1145360: "<strong>Storage:</strong> 15 GB available space",
         892970: "<ul><li><strong>Storage:</strong> 1 GB available space</li></ul>", 220200: "<strong>Hard Drive:</strong> 4 GB HD space",
         367520: "<strong>Storage:</strong> 9 GB available space", 105600: None, 1086940: "<strong>Storage:</strong> 150 GB available space"}
+# Store categories: 1 Multi-player, 2 Single-player, 9 Co-op, 24 Shared/Split Screen, 36 Online PvP,
+# 38 Online Co-op, 39 Shared/Split Screen Co-op, 44 Remote Play Together, 48 LAN Co-op
+CATS = {413150: [2, 1, 9, 38, 39, 24], 1145360: [2], 892970: [2, 1, 9, 38], 220200: [2], 367520: [2],
+        105600: [2, 1, 36], 1086940: [2, 1, 9, 38, 48, 44]}
 calls = {"appdetails": 0}
 async def route(r):
     u = r.request.url
@@ -53,7 +57,8 @@ async def route(r):
         aid = int(u.split("appids=")[1].split("&")[0])
         calls.setdefault("appids", []).append(aid)
         req = REQS.get(aid)
-        data = {"pc_requirements": {"minimum": req} if req else []}
+        data = {"pc_requirements": {"minimum": req} if req else [],
+                "categories": [{"id": c, "description": ""} for c in CATS.get(aid, [])]}
         return await r.fulfill(json={str(aid): {"success": True, "data": data}})
     if "steamcommunity.com/profiles/" in u:
         sid = u.split("/profiles/")[1].split("/")[0]
@@ -133,6 +138,42 @@ async def main():
         # picker no limit
         await pg.click("#pick"); await pg.wait_for_selector("#pick-result:not([hidden]) h3")
         assert calls["appdetails"] == 0, "no size lookups without a limit"
+        # multiplayer: open by default; categories are looked up only for the games shown
+        PL = "#players-list input[data-players='{}']"
+        assert await pg.is_visible("#players-list"), "Narrow by number of players starts open"
+        assert await pg.locator("#players-list .count").count() == 0, "no counts until categories are known"
+        async def checked():
+            return await pg.is_hidden("#players-spinner") and not await pg.text_content("#players-progress")
+        await pg.check("#chips input[data-mode=gte][data-n='3']")
+        await pg.check(PL.format("coop"))
+        await until(pg, checked)
+        assert calls.get("appids") == [413150], calls.get("appids")
+        assert await pg.text_content("#count") == "1 of 7 games"
+        await pg.check("#chips input[data-mode=gte][data-n='0']")
+        await until(pg, lambda: pg.locator("#players-spinner:not([hidden])").count())
+        assert "Checking" in await pg.text_content("#players-progress")
+        await until(pg, checked)
+        assert calls["appids"] == [413150, 1086940, 1145360, 892970, 367520, 220200, 105600], \
+            ("most copies first, then by name", calls["appids"])
+        assert await pg.text_content("#count") == "3 of 7 games", "co-op"
+        assert 440 not in calls["appids"], "no lookup for a game that's hidden"
+        counts = [await pg.text_content(f"{PL.format(v)} ~ .label .count") for v in ("multi", "coop", "onecopy")]
+        assert counts == ["4", "3", "2"], counts
+        await pg.hover("#players-list label:has(input[data-players='onecopy'])")
+        await pg.wait_for_selector(".store-tip:not([hidden])")
+        assert "Remote Play Together" in await pg.text_content(".store-tip")
+        await pg.mouse.move(5, 5)
+        await pg.check(PL.format("onecopy"))
+        assert await pg.text_content("#count") == "3 of 7 games", "checked rows add up (both one copy games are co-op)"
+        await pg.uncheck(PL.format("coop"))
+        assert await pg.text_content("#count") == "2 of 7 games", "one copy is enough"
+        await pg.check(PL.format("multi"))
+        assert await pg.text_content("#count") == "4 of 7 games"
+        await pg.screenshot(path=str(SHOTS / "multiplayer.png"))
+        await pg.uncheck(PL.format("multi"))
+        await pg.uncheck(PL.format("onecopy"))
+        assert await pg.text_content("#count") == "7 of 7 games"
+        n = calls["appdetails"]
         # picker with 5GB limit
         await pg.check("#size-on")
         seen=set()
@@ -143,6 +184,7 @@ async def main():
             h = await pg.query_selector("#pick-result h3")
             seen.add(await h.text_content() if h else await pg.text_content("#pick-result"))
         assert seen <= {"Stardew Valley", "Valheim", "Kerbal Space Program"} and len(seen) >= 2, seen
+        assert calls["appdetails"] == n, "picker reused sizes the category lookups found"
         # load all sizes
         await pg.click("#sizes-block summary")
         await pg.click("#load-sizes")

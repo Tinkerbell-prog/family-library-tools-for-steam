@@ -6,7 +6,60 @@
  * @property {Set<string>|string[]|null} [ownerIds]  Keep games owned by ANY of these. null = everyone.
  * @property {'any'|'never'|'played'} [played]  By the signed-in user's play history.
  * @property {ExcludedMode} [excluded]  Games that can't be borrowed: 'hide' (default), 'show' or 'only'.
+ * @property {MultiplayerMode|Iterable<MultiplayerMode>} [multiplayer]  By store category; with several,
+ *   games matching ANY of them. 'any' or none = no filter. Games whose categories aren't
+ *   known yet are left out until they are (see needsCategories).
+ * @property {(appid: number) => (number[]|null|undefined)} [catsOf]  Store categories, for multiplayer.
  */
+
+/** @typedef {'any'|'multi'|'coop'|'onecopy'} MultiplayerMode */
+
+/**
+ * Steam store category ids for each multiplayer filter. 'any' needs no categories.
+ * 1 Multi-player, 9 Co-op, 20 MMO, 24 Shared/Split Screen, 27 Cross-Platform Multiplayer,
+ * 36 Online PvP, 37 Shared/Split Screen PvP, 38 Online Co-op, 39 Shared/Split Screen Co-op,
+ * 44 Remote Play Together, 47 LAN PvP, 48 LAN Co-op, 49 PvP.
+ * Publishers often tag only "Multi-player" or "Co-op" without saying where it's played, so the
+ * filters don't split online from LAN. 'onecopy' is play that needs only one copy: one screen,
+ * or Remote Play Together streaming from the host.
+ */
+export const MULTIPLAYER_CATEGORIES = {
+  multi: [1, 9, 20, 24, 27, 36, 37, 38, 39, 47, 48, 49],
+  coop: [9, 38, 39, 48],
+  onecopy: [24, 37, 39, 44],
+};
+
+const modesOf = (m) => (typeof m === 'string' ? [m] : [...(m ?? [])]).filter((x) => x && x !== 'any');
+
+/**
+ * True if store categories match a multiplayer filter, or any of several. No filter matches
+ * everything; otherwise unknown (undefined) or no store data (null) never match.
+ */
+export function matchesMultiplayer(cats, mode = 'any') {
+  const modes = modesOf(mode);
+  if (!modes.length) return true;
+  if (!Array.isArray(cats)) return false;
+  return modes.some((m) => (MULTIPLAYER_CATEGORIES[m] ?? []).some((c) => cats.includes(c)));
+}
+
+/**
+ * The games to look sizes or categories up for while a multiplayer filter is on: the ones the
+ * filter shows, plus the ones it may show once their categories are known.
+ * @param {import('./family-api.js').FamilyApp[]} apps
+ * @param {FilterOptions} [opts]  The same options as filterApps.
+ */
+export function multiplayerCandidates(apps, opts = {}) {
+  const { multiplayer = 'any', catsOf = () => undefined } = opts;
+  return filterApps(apps, { ...opts, multiplayer: 'any' }).filter((a) => {
+    const cats = catsOf(a.appid);
+    return cats === undefined || matchesMultiplayer(cats, multiplayer);
+  });
+}
+
+/** Appids among `apps` whose store categories haven't been looked up yet. */
+export function needsCategories(apps, catsOf) {
+  return apps.filter((a) => catsOf(a.appid) === undefined).map((a) => a.appid);
+}
 
 /** @typedef {'hide'|'show'|'only'} ExcludedMode */
 
@@ -34,6 +87,7 @@ export function isNew(app, { now = Date.now(), days = NEW_DAYS } = {}) {
  */
 export function filterApps(apps, {
   mode = 'gte', n = 0, query = '', ownerIds = null, played = 'any', excluded = 'hide',
+  multiplayer = 'any', catsOf = () => undefined,
 } = {}) {
   const q = String(query).trim().toLowerCase();
   const owners = ownerIds ? new Set(ownerIds) : null;
@@ -41,7 +95,8 @@ export function filterApps(apps, {
     (played === 'any' || (played === 'played') === hasPlayed(a)) &&
     (mode === 'gte' ? a.copies >= n : mode === 'lte' ? a.copies <= n : a.copies === n) &&
     (!q || a.name.toLowerCase().includes(q)) &&
-    (!owners || a.ownerIds.some((id) => owners.has(id))));
+    (!owners || a.ownerIds.some((id) => owners.has(id))) &&
+    (!modesOf(multiplayer).length || matchesMultiplayer(catsOf(a.appid), multiplayer)));
 }
 
 /**

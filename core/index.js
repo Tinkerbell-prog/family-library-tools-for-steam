@@ -11,9 +11,12 @@ export {
   EXCLUDE_REASONS, EXCLUDE_REASON_FALLBACK, FAMILY_API,
 } from './family-api.js';
 export {
-  createSizeService, parseStorageGb, gbFromAppDetails, formatSize, mergeSizeEntries, sizePrefetchOrder,
+  createSizeService, parseStorageGb, gbFromAppDetails, catsFromAppDetails, formatSize, mergeSizeEntries, sizePrefetchOrder,
   SIZE_TTL_MS, SIZE_REQUEST_GAP_MS,
 } from './sizes.js';
-export { filterApps, byAvailability, sortApps, copySummary, ownerCounts, isNew, hasPlayed, NEW_DAYS } from './filters.js';
+export {
+  filterApps, byAvailability, sortApps, copySummary, ownerCounts, isNew, hasPlayed, NEW_DAYS,
+  matchesMultiplayer, needsCategories, multiplayerCandidates, MULTIPLAYER_CATEGORIES,
+} from './filters.js';
 export { pickRandomApp, shuffled, PICK_MAX_LOOKUPS } from './picker.js';
 export { toCsv } from './csv.js';
