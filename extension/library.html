@@ -15,7 +15,7 @@
         <div id="group-name" class="sub">Steam Family library</div>
       </div>
       <a id="donate-top" class="top-link" target="_blank" rel="noopener" hidden>Support this project</a>
-      <a id="settings" class="top-link" href="#" title="Background loading and saved sizes">Settings</a>
+      <a id="settings" class="top-link" href="#" data-tip="Background loading and saved sizes">Settings</a>
       <button id="refresh" class="btn" type="button" hidden>Refresh</button>
     </div>
   </header>
@@ -31,6 +31,7 @@
           <select id="sort" class="dd">
             <option value="copies:-1">Most copies</option>
             <option value="copies:1">Fewest copies</option>
+            <option value="added:-1">Recently added</option>
             <option value="name:1">Name</option>
             <option value="size:1">Smallest install</option>
             <option value="size:-1">Largest install</option>
@@ -86,6 +87,21 @@
           <div class="side-body">
             <div id="owner-list" class="cb-list"></div>
             <button id="owners-all" class="link-btn" type="button" hidden>Show every owner</button>
+          </div>
+        </details>
+
+        <details class="side-block">
+          <summary class="side-head">Narrow by availability</summary>
+          <div class="side-body">
+            <div id="avail-list" class="cb-list"></div>
+            <p class="hint">Some games can't be borrowed: free to play games, and games whose publisher doesn't allow sharing.</p>
+          </div>
+        </details>
+
+        <details class="side-block">
+          <summary class="side-head">More filters</summary>
+          <div class="side-body">
+            <div id="play-list" class="cb-list"></div>
           </div>
         </details>
 

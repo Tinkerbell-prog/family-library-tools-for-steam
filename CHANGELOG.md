@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+- Fixed: free to play games (Team Fortress 2, THE FINALS and others) were listed, counted as copies
+  and could be picked, even though they can't be borrowed. They're now hidden by default.
+- New "Narrow by availability" filter: "Can be borrowed" and "Can't be borrowed". Games that can't
+  be borrowed are dimmed and say why, for example free to play, or the publisher doesn't allow
+  sharing.
+- Games added to the family library in the last 14 days get a "New" tag, including when someone
+  buys another copy. Each game shows when its latest copy was added. New "Recently added" sort.
+- New "Never played by you" and "Played by you" filters.
+- CSV export adds columns at the end: date added, your playtime in hours, whether the game can be
+  borrowed and why not. The export follows the availability filter.
+
 ## 1.1.0 (2026-12-15)
 - The library page now looks like the Steam store's search page, matching the Millennium plugin:
   game rows on the left with a search bar and a Sort by menu, and folding filter blocks on the right

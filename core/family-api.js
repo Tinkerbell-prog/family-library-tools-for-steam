@@ -9,7 +9,57 @@ export const FAMILY_API = 'https://api.steampowered.com/IFamilyGroupsService';
  * @property {number}   copies     Number of family members who own it (= licenses).
  * @property {string[]} ownerIds   SteamID64s of the owners.
  * @property {string[]} owners     Display names of the owners (same order as ownerIds).
+ * @property {number|null} acquiredAt   When the newest copy joined the family library (ms since epoch).
+ *   Steam gives one value per game: the most recent purchase by any owner.
+ * @property {number|null} lastPlayedAt When the signed-in user last played it (ms), null if never.
+ * @property {number|null} playtimeMin  The signed-in user's playtime in minutes, null if unknown.
+ * @property {boolean}  excluded     True when it can't be borrowed (see excludeReason).
+ * @property {number}   excludeCode  Steam's exclude_reason, 0 when available.
+ * @property {string|null} excludeReason  Friendly text for excluded games, null otherwise.
  */
+
+/**
+ * Steam's exclude_reason values, as seen in live responses (December 2026).
+ * 3 comes back even when excluded and free games are not asked for.
+ */
+export const EXCLUDE_REASONS = {
+  1: "Can't be shared. The publisher doesn't allow it",
+  3: 'Free to play, so everyone can get their own copy',
+};
+export const EXCLUDE_REASON_FALLBACK = 'Not available to borrow right now';
+
+/** Friendly text for an exclude_reason code, or null for 0 (available). */
+export function excludeReasonText(code) {
+  const c = Number(code) || 0;
+  return c === 0 ? null : EXCLUDE_REASONS[c] ?? EXCLUDE_REASON_FALLBACK;
+}
+
+/** Steam's Unix seconds to ms; 0, missing or junk become null. */
+const secondsToMs = (s) => (Number(s) > 0 ? Number(s) * 1000 : null);
+
+/**
+ * Turn one GetSharedLibraryApps entry into a FamilyApp.
+ * @param {object} a  Raw app from the API.
+ * @param {Record<string,string>} [members]  SteamID64 -> display name.
+ * @returns {FamilyApp}
+ */
+export function mapSharedApp(a, members = {}) {
+  const ownerIds = (a.owner_steamids ?? []).map(String);
+  const excludeCode = Number(a.exclude_reason) || 0;
+  return {
+    appid: Number(a.appid),
+    name: a.name || `App ${a.appid}`,
+    copies: ownerIds.length,
+    ownerIds,
+    owners: ownerIds.map((id) => members[id] || id),
+    acquiredAt: secondsToMs(a.rt_time_acquired),
+    lastPlayedAt: secondsToMs(a.rt_last_played),
+    playtimeMin: Number.isFinite(a.rt_playtime) ? a.rt_playtime : null,
+    excluded: excludeCode !== 0,
+    excludeCode,
+    excludeReason: excludeReasonText(excludeCode),
+  };
+}
 
 /**
  * @typedef {object} FamilyLibrary
@@ -75,7 +125,9 @@ export function createFamilyClient(http) {
       access_token: session.token,
       family_groupid: groupId,
       include_own: 'true',
-      include_excluded: 'false',
+      // Excluded games come back flagged (exclude_reason) and are hidden by default in filters.
+      // Free games (reason 3) arrive whatever include_free says, and only this way list every owner.
+      include_excluded: 'true',
       include_free: 'false',
       include_non_games: 'false',
       language: 'english',
@@ -110,16 +162,7 @@ export function createFamilyClient(http) {
     const members = Object.fromEntries(
       await Promise.all(memberIds.map(async (id) => [id, await getMemberName(id)])));
 
-    const apps = rawApps.map((a) => {
-      const ownerIds = (a.owner_steamids ?? []).map(String);
-      return {
-        appid: Number(a.appid),
-        name: a.name || `App ${a.appid}`,
-        copies: ownerIds.length,
-        ownerIds,
-        owners: ownerIds.map((id) => members[id] || id),
-      };
-    });
+    const apps = rawApps.map((a) => mapSharedApp(a, members));
 
     return { groupName: group.name, groupId: group.groupId, memberIds, members, apps };
   }

@@ -88,6 +88,11 @@ select.dd option { color: #dcdedf; background: #417a9b; }
 .r-name { font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
 .result:hover .r-name { color: #fff; }
 .r-owners { margin-top: 3px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.r-tag { display: inline-block; margin-left: 8px; padding: 0 5px; border-radius: 2px; vertical-align: 2px;
+  font-size: 10px; line-height: 16px; text-transform: uppercase; letter-spacing: .3px; }
+.r-tag.new { background: #4c6b22; color: #d2efa9; }
+.r-reason { margin-top: 2px; font-size: 12px; color: #c9a45c; overflow-wrap: anywhere; }
+.result.excluded img, .result.excluded .r-name, .result.excluded .r-copies { opacity: .5; }
 .r-size { flex: none; width: 70px; text-align: right; font-size: 12px; color: var(--dim); white-space: nowrap; }
 /* Copies sit where the store puts the price: plain text, right aligned. */
 .r-copies { flex: none; width: 90px; text-align: right; font-size: 14px; color: var(--muted); white-space: nowrap; }
@@ -132,6 +137,11 @@ select.dd option { color: #dcdedf; background: #417a9b; }
 .pick-result h3 a { color: #fff; }
 .pick-result .meta { color: var(--muted); font-size: 12px; }
 .pick-result.msg { flex-direction: row; align-items: center; color: var(--muted); font-size: 12px; }
+
+/* Tooltips like the store's: a light grey box with dark text and a soft shadow. */
+.store-tip { position: absolute; z-index: 1500; max-width: 275px; padding: 5px 8px; border-radius: 3px;
+  background: #c2c2c2; color: #3d3d3f; font-size: 12px; line-height: 1.4; box-shadow: 0 0 3px #000;
+  pointer-events: none; overflow-wrap: anywhere; }
 
 /* Loading spinner: a ring that turns, in the store's blue. */
 .spinner { flex: none; display: inline-block; width: 16px; height: 16px; margin-right: 8px; border-radius: 50%;

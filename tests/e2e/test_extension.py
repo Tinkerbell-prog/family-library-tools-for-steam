@@ -32,7 +32,12 @@ APPS = [
  {"appid": 367520, "name": "Hollow Knight", "owner_steamids": ["76561198000000002"]},
  {"appid": 105600, "name": "Terraria", "owner_steamids": ["76561198000000003"]},
  {"appid": 1086940, "name": "Baldur's Gate 3", "owner_steamids": [ME, "76561198000000003"]},
+ # Free to play: Steam returns it flagged even when excluded games aren't asked for. Hidden by default.
+ {"appid": 440, "name": "Team Fortress 2", "owner_steamids": [ME, "76561198000000003"], "exclude_reason": 3},
 ]
+NOW = int(time.time())
+APPS[1].update(rt_time_acquired=NOW - 2 * 86400, rt_last_played=NOW - 3600, rt_playtime=120)  # Hades: new, played
+APPS[0].update(rt_time_acquired=NOW - 400 * 86400, rt_last_played=NOW - 86400, rt_playtime=600)  # Stardew: played
 REQS = {413150: "<strong>Storage:</strong> 500 MB available space", 1145360: "<strong>Storage:</strong> 15 GB available space",
         892970: "<ul><li><strong>Storage:</strong> 1 GB available space</li></ul>", 220200: "<strong>Hard Drive:</strong> 4 GB HD space",
         367520: "<strong>Storage:</strong> 9 GB available space", 105600: None, 1086940: "<strong>Storage:</strong> 150 GB available space"}
@@ -45,7 +50,9 @@ async def route(r):
         return await r.fulfill(json={"response": {"apps": APPS}})
     if "/api/appdetails" in u:
         calls["appdetails"] += 1
-        aid = int(u.split("appids=")[1].split("&")[0]); req = REQS[aid]
+        aid = int(u.split("appids=")[1].split("&")[0])
+        calls.setdefault("appids", []).append(aid)
+        req = REQS.get(aid)
         data = {"pc_requirements": {"minimum": req} if req else []}
         return await r.fulfill(json={str(aid): {"success": True, "data": data}})
     if "steamcommunity.com/profiles/" in u:
@@ -78,6 +85,45 @@ async def main():
         await pg.click("#owners-all")
         assert await pg.text_content("#count") == "7 of 7 games" and await pg.is_hidden("#owners-all")
         assert not await pg.is_checked(f"#owner-list input[value='{ME}']")
+        # new fields: New tag, play history filter, sort by date added
+        hades = pg.locator("#rows .result", has_text="Hades")
+        assert await hades.locator(".r-tag.new").count() == 1, "recently added game is tagged New"
+        assert await pg.locator("#rows .r-tag.new").count() == 1
+        assert not await pg.is_visible("#play-list"), "More filters starts closed"
+        await pg.click("summary:has-text('More filters')")
+        await pg.check("#play-list input[data-played=played]")
+        assert await pg.text_content("#count") == "2 of 7 games"
+        await pg.check("#play-list input[data-played=never]")
+        assert await pg.text_content("#count") == "5 of 7 games", "games with no play data count as never played"
+        await pg.uncheck("#play-list input[data-played=never]")
+        assert await pg.text_content("#count") == "7 of 7 games"
+        await pg.select_option("#sort", "added:-1")
+        assert (await pg.text_content("#rows .result .r-name")).startswith("Hades")
+        await hades.hover()
+        await pg.wait_for_selector(".store-tip:not([hidden])")
+        assert await pg.text_content(".store-tip") == "You've played 2 h"
+        await pg.mouse.move(5, 5)
+        assert await pg.is_hidden(".store-tip")
+        await pg.select_option("#sort", "copies:-1")
+        # availability: "Can be borrowed" starts checked, so games that can't be borrowed are hidden
+        OK, NO = "#avail-list input[data-avail=ok]", "#avail-list input[data-avail=no]"
+        assert not await pg.is_visible("#avail-list"), "Narrow by availability starts closed"
+        await pg.click("summary:has-text('Narrow by availability')")
+        assert await pg.is_checked(OK) and not await pg.is_checked(NO)
+        assert await pg.locator("#rows .result", has_text="Team Fortress 2").count() == 0
+        await pg.check(NO)
+        assert await pg.text_content("#count") == "8 of 8 games", "both checked shows every game"
+        tf2 = pg.locator("#rows .result.excluded", has_text="Team Fortress 2")
+        assert await tf2.count() == 1 and "Free to play" in await tf2.locator(".r-reason").text_content()
+        await pg.screenshot(path=str(SHOTS / "excluded.png"))
+        await pg.uncheck(OK)
+        assert await pg.text_content("#count") == "1 of 1 games", "only the games that can't be borrowed"
+        assert await pg.text_content("#chips input[data-n='0'] ~ .label .count") == "1"
+        await pg.screenshot(path=str(SHOTS / "only_excluded.png"))
+        await pg.uncheck(NO)
+        assert await pg.text_content("#count") == "8 of 8 games", "nothing checked shows every game"
+        await pg.check(OK)
+        assert await pg.text_content("#count") == "7 of 7 games"
         # unchecking a copy shortcut shows every game
         await pg.check("#chips input[data-mode=eq][data-n='2']")
         assert await pg.text_content("#count") == "3 of 7 games"
@@ -103,6 +149,7 @@ async def main():
         async def done():
             return bool(re.search("Loaded|All shown", await pg.text_content("#size-progress") or ""))
         await until(pg, done)
+        assert 440 not in calls.get("appids", []), "no size lookup for an excluded game"
 
         await pg.select_option("#sort", "size:1")
         sizes = [ (await (await r.query_selector(".r-name")).text_content()) + " " + (await (await r.query_selector(".r-size")).text_content()) for r in await pg.query_selector_all("#rows .result")]

@@ -78,6 +78,8 @@ export function mergeSizeEntries(a, b, { ttlMs = SIZE_TTL_MS, now = Date.now() }
  */
 export function sizePrefetchOrder(apps, known = () => undefined) {
   return (apps || [])
+    // Skip games that can't be borrowed: mapped apps say `excluded`, raw API apps `exclude_reason`.
+    .filter((a) => !a.excluded && !(Number(a.exclude_reason) > 0))
     .map((a) => ({
       appid: Number(a.appid),
       name: String(a.name ?? ''),

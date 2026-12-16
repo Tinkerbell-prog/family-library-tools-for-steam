@@ -1,11 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   parseLoginValue, tokenExpiry, createFamilyClient, parseProfileName, NotInFamilyError,
   parseStorageGb, gbFromAppDetails, formatSize, createSizeService, RateLimitedError, ApiError,
   mergeSizeEntries, sizePrefetchOrder,
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv,
+  mapSharedApp, excludeReasonText, EXCLUDE_REASON_FALLBACK, isNew, NEW_DAYS,
 } from '../index.js';
+
+// Trimmed, anonymized GetSharedLibraryApps responses captured 2026-12-15.
+// The response's owner_steamid is the signed-in user. shared-apps.json is include_excluded=false, the other =true.
+const fixture = (f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8')).response;
+const FX = fixture('shared-apps.json');
+const FX_ALL = fixture('shared-apps-with-excluded.json');
+const fxApps = () => FX_ALL.apps.map((a) => mapSharedApp(a));
+const byId = (apps, id) => apps.find((a) => a.appid === id);
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const ME = '76561198000000001', SIS = '76561198000000002', DAD = '76561198000000003';
@@ -56,8 +66,55 @@ test('loadLibrary combines family, apps and member names', async () => {
   assert.equal(lib.groupName, 'Fam');
   assert.deepEqual(lib.memberIds, [ME, SIS, DAD]);
   assert.equal(lib.members[DAD], DAD, 'unreadable profile falls back to id');
-  assert.deepEqual(lib.apps[0], { appid: 10, name: 'Game', copies: 2, ownerIds: [ME, SIS], owners: ['T', 'Sis'] });
+  assert.deepEqual(lib.apps[0], {
+    appid: 10, name: 'Game', copies: 2, ownerIds: [ME, SIS], owners: ['T', 'Sis'],
+    acquiredAt: null, lastPlayedAt: null, playtimeMin: null, excluded: false, excludeCode: 0, excludeReason: null,
+  });
   assert.ok(http.calls[0].includes(`access_token=${JWT}`));
+  assert.ok(http.calls.find((u) => u.includes('GetSharedLibraryApps')).includes('include_excluded=true'));
+});
+
+test('mapSharedApp reads dates, playtime and exclusion from a live response', () => {
+  const apps = fxApps();
+  const finals = byId(apps, 2073850);
+  assert.equal(finals.acquiredAt, 1702078062 * 1000);
+  assert.equal(finals.lastPlayedAt, 1797048521 * 1000);
+  assert.equal(finals.playtimeMin, 19547);
+  assert.equal(finals.excluded, true);
+  assert.equal(finals.excludeCode, 3);
+  assert.match(finals.excludeReason, /Free to play/);
+
+  const knight = byId(apps, 208650);
+  assert.equal(knight.lastPlayedAt, null, 'rt_last_played 0 means never played');
+  assert.equal(knight.playtimeMin, 0);
+  assert.equal(knight.excluded, false);
+  assert.equal(knight.excludeReason, null);
+
+  assert.equal(byId(apps, 1426210).excludeCode, 1);
+  assert.equal(byId(apps, 1536610).excludeReason, EXCLUDE_REASON_FALLBACK, 'unknown code 10');
+  assert.ok(apps.every((a) => a.acquiredAt > 0));
+});
+
+test('mapSharedApp leaves missing fields null', () => {
+  const a = mapSharedApp({ appid: '5', owner_steamids: [ME] }, { [ME]: 'T' });
+  assert.deepEqual(a, {
+    appid: 5, name: 'App 5', copies: 1, ownerIds: [ME], owners: ['T'],
+    acquiredAt: null, lastPlayedAt: null, playtimeMin: null, excluded: false, excludeCode: 0, excludeReason: null,
+  });
+});
+
+test('excludeReasonText', () => {
+  assert.equal(excludeReasonText(0), null);
+  assert.equal(excludeReasonText(undefined), null);
+  assert.match(excludeReasonText(1), /publisher/);
+  assert.equal(excludeReasonText(99), EXCLUDE_REASON_FALLBACK);
+});
+
+test('free games come back even without include_excluded, with owners trimmed', () => {
+  // Why the client asks for excluded games: TF2 lists one owner here and two with them.
+  const tf2 = (r) => r.apps.find((a) => a.appid === 440);
+  assert.equal(tf2(FX).exclude_reason, 3);
+  assert.ok(tf2(FX).owner_steamids.length < tf2(FX_ALL).owner_steamids.length);
 });
 
 test('loadLibrary throws NotInFamilyError', async () => {
@@ -141,11 +198,15 @@ test('size service merge takes newer entries from elsewhere', () => {
 test('sizePrefetchOrder puts the most copies first and skips cached games', () => {
   assert.deepEqual(sizePrefetchOrder(APPS, (id) => (id === 1 ? { gb: 1, t: 0 } : undefined)), [2, 3, 4]);
   const raw = [
+    { appid: 9, name: 'Free', owner_steamids: [ME, SIS, DAD, ME], exclude_reason: 3 },
     { appid: 10, name: 'Solo', owner_steamids: [ME] },
     { appid: 11, name: 'Trio', owner_steamids: [ME, SIS, DAD] },
     { appid: 12, name: 'Another trio', owner_steamids: [ME, SIS, DAD] },
   ];
-  assert.deepEqual(sizePrefetchOrder(raw), [12, 11, 10]);
+  assert.deepEqual(sizePrefetchOrder(raw), [12, 11, 10], 'excluded raw app skipped');
+  const mapped = fxApps();
+  const order = sizePrefetchOrder(mapped);
+  assert.ok(order.length && order.every((id) => !byId(mapped, id).excluded), 'excluded mapped apps skipped');
 });
 
 // ---------------------------------------------------------------- filters
@@ -156,6 +217,51 @@ test('filterApps by copies, query and owners', () => {
   assert.deepEqual(filterApps(APPS, { query: 'ALP' }).map((a) => a.appid), [1]);
   assert.deepEqual(filterApps(APPS, { ownerIds: [DAD] }).map((a) => a.appid), [1, 3]);
   assert.deepEqual(filterApps(APPS, { ownerIds: new Set() }), []);
+});
+
+test('filterApps default hides excluded games and changes nothing else', () => {
+  const apps = fxApps();
+  const shown = filterApps(apps);
+  assert.ok(shown.length > 0 && shown.every((a) => !a.excluded));
+  assert.equal(shown.length, apps.filter((a) => !a.excluded).length);
+  assert.equal(filterApps(apps, { excluded: 'show' }).length, apps.length);
+  const only = filterApps(apps, { excluded: 'only' });
+  assert.ok(only.length > 0 && only.every((a) => a.excluded));
+  assert.equal(only.length + shown.length, apps.length);
+  // Apps without the new fields (older cached libraries) behave as before.
+  assert.deepEqual(filterApps(APPS), APPS);
+});
+
+test('filterApps played filter uses the signed-in user\'s history', () => {
+  const apps = fxApps();
+  const played = filterApps(apps, { played: 'played', excluded: 'show' }).map((a) => a.appid);
+  const never = filterApps(apps, { played: 'never', excluded: 'show' }).map((a) => a.appid);
+  assert.ok(played.includes(2073850) && !never.includes(2073850));
+  assert.ok(never.includes(208650) && !played.includes(208650));
+  assert.equal(played.length + never.length, apps.length);
+  assert.deepEqual(filterApps(APPS, { played: 'never' }), APPS, 'missing data counts as never played');
+});
+
+test('isNew', () => {
+  const now = Date.UTC(2026, 11, 15);
+  const day = 86_400_000;
+  assert.equal(isNew({ acquiredAt: now - day }, { now }), true);
+  assert.equal(isNew({ acquiredAt: now - (NEW_DAYS * day - 1) }, { now }), true);
+  assert.equal(isNew({ acquiredAt: now - NEW_DAYS * day }, { now }), false);
+  assert.equal(isNew({ acquiredAt: now - 3 * day }, { now, days: 2 }), false);
+  assert.equal(isNew({ acquiredAt: null }, { now }), false);
+  assert.equal(isNew({}, { now }), false);
+  assert.equal(isNew({ acquiredAt: now + day }, { now }), false, 'future dates are not new');
+});
+
+test('sortApps by date added, newest first, undated last', () => {
+  const apps = [
+    { appid: 1, name: 'A', copies: 1, acquiredAt: 100 },
+    { appid: 2, name: 'B', copies: 1, acquiredAt: null },
+    { appid: 3, name: 'C', copies: 1, acquiredAt: 300 },
+  ];
+  assert.deepEqual(sortApps(apps, { key: 'added', dir: -1 }).map((a) => a.appid), [3, 1, 2]);
+  assert.deepEqual(sortApps(apps, { key: 'added', dir: 1 }).map((a) => a.appid), [1, 3, 2]);
 });
 
 test('sortApps by copies, name and size', () => {
@@ -170,6 +276,16 @@ test('sortApps by copies, name and size', () => {
 test('copySummary and ownerCounts', () => {
   assert.deepEqual(copySummary(APPS), { all: 4, one: 2, two: 1, threePlus: 1 });
   assert.deepEqual(ownerCounts(APPS), { [ME]: 3, [SIS]: 2, [DAD]: 2 });
+});
+
+test('copySummary and ownerCounts leave out excluded games unless asked', () => {
+  const apps = [...APPS, { appid: 9, name: 'Free', copies: 2, ownerIds: [ME, DAD], owners: ['T', 'Dad'], excluded: true }];
+  assert.deepEqual(copySummary(apps), copySummary(APPS));
+  assert.deepEqual(ownerCounts(apps), ownerCounts(APPS));
+  assert.equal(copySummary(apps, { excluded: 'show' }).two, 2);
+  assert.equal(ownerCounts(apps, { excluded: 'show' })[DAD], 3);
+  assert.deepEqual(copySummary(apps, { excluded: 'only' }), { all: 1, one: 0, two: 1, threePlus: 0 });
+  assert.deepEqual(ownerCounts(apps, { excluded: 'only' }), { [ME]: 1, [DAD]: 1 });
 });
 
 // ---------------------------------------------------------------- picker
@@ -205,6 +321,16 @@ test('pickRandomApp with a limit only returns games that fit, fairly', async () 
   assert.deepEqual([...withUnknown].sort(), [2, 3, 4]);
 });
 
+test('pickRandomApp never picks excluded games', async () => {
+  const apps = fxApps();
+  for (let i = 0; i < 200; i++) {
+    const r = await pickRandomApp(apps, { sizes: fakeSizes({}) });
+    assert.equal(r.app.excluded, false);
+  }
+  const onlyExcluded = apps.filter((a) => a.excluded);
+  assert.equal((await pickRandomApp(onlyExcluded, { sizes: fakeSizes({}) })).reason, 'empty');
+});
+
 test('pickRandomApp reports none-fit, empty and lookup-limit', async () => {
   assert.equal((await pickRandomApp([], { maxGb: 5, sizes: fakeSizes({}) })).reason, 'empty');
   assert.equal((await pickRandomApp(APPS, { maxGb: 1, sizes: fakeSizes({ 1: 9, 2: 9, 3: 9, 4: 9 }) })).reason, 'none-fit');
@@ -214,8 +340,24 @@ test('pickRandomApp reports none-fit, empty and lookup-limit', async () => {
 });
 
 // ---------------------------------------------------------------- csv
+const CSV_HEADER = 'App ID,Game,Copies,Listed size (GB),Owned by,Date added,Your playtime (hours),Available,Why not available';
+
 test('toCsv escapes and includes sizes', () => {
   const apps = [{ appid: 5, name: 'Say "Hi", World', copies: 1, ownerIds: [ME], owners: ['T'] }];
   assert.equal(toCsv(apps, () => ({ gb: 1.26 })),
-    'App ID,Game,Copies,Listed size (GB),Owned by\n5,"Say ""Hi"", World",1,1.3,"T"');
+    `${CSV_HEADER}\n5,"Say ""Hi"", World",1,1.3,"T",,,Yes,`);
+});
+
+test('toCsv adds date and playtime, and excluded games only when asked', () => {
+  const apps = [
+    { appid: 1, name: 'A', copies: 2, ownerIds: [ME, SIS], owners: ['T', 'Sis'],
+      acquiredAt: Date.UTC(2026, 11, 11, 1), playtimeMin: 125, excluded: false },
+    { appid: 2, name: 'B', copies: 1, ownerIds: [ME], owners: ['T'],
+      acquiredAt: Date.UTC(2023, 11, 8), playtimeMin: 0, excluded: true, excludeReason: 'Free to play' },
+  ];
+  assert.equal(toCsv(apps), `${CSV_HEADER}\n1,"A",2,,"T; Sis",2026-12-11,2.1,Yes,`);
+  assert.equal(toCsv(apps, undefined, { excluded: 'show' }),
+    `${CSV_HEADER}\n1,"A",2,,"T; Sis",2026-12-11,2.1,Yes,\n2,"B",1,,"T",2023-12-08,0,No,"Free to play"`);
+  assert.equal(toCsv(apps, undefined, { excluded: 'only' }),
+    `${CSV_HEADER}\n2,"B",1,,"T",2023-12-08,0,No,"Free to play"`);
 });

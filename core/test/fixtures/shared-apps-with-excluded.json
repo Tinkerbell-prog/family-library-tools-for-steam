@@ -1,0 +1,175 @@
+{
+ "response": {
+  "apps": [
+   {
+    "appid": 440,
+    "owner_steamids": [
+     "76561190000000001",
+     "76561190000000002"
+    ],
+    "name": "Team Fortress 2",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "f568912870a4684f9ec76277a1a404dda6bab213",
+    "exclude_reason": 3,
+    "rt_time_acquired": 1346182664,
+    "rt_last_played": 1507007464,
+    "rt_playtime": 706,
+    "app_type": 1
+   },
+   {
+    "appid": 480,
+    "owner_steamids": [
+     "76561190000000001"
+    ],
+    "name": "Spacewar",
+    "capsule_filename": "portrait.png",
+    "exclude_reason": 3,
+    "rt_time_acquired": 1346182664,
+    "rt_last_played": 0,
+    "rt_playtime": 0,
+    "app_type": 1
+   },
+   {
+    "appid": 17300,
+    "owner_steamids": [
+     "76561190000000002"
+    ],
+    "name": "Crysis",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "94bdcfce65cc63a92dcc76977f2b59750f67e3b2",
+    "exclude_reason": 0,
+    "rt_time_acquired": 1316148883,
+    "rt_last_played": 1732400839,
+    "rt_playtime": 534,
+    "app_type": 1
+   },
+   {
+    "appid": 20920,
+    "owner_steamids": [
+     "76561190000000002"
+    ],
+    "name": "The Witcher 2: Assassins of Kings Enhanced Edition",
+    "sort_as": "Witcher 2: Assassins of Kings Enhanced Edition",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "62dd5c627664df1bcabc47727c7dcd7ccab353e9",
+    "exclude_reason": 0,
+    "rt_time_acquired": 1434928271,
+    "rt_last_played": 0,
+    "rt_playtime": 0,
+    "app_type": 1,
+    "content_descriptors": [
+     1,
+     2,
+     5
+    ]
+   },
+   {
+    "appid": 57400,
+    "owner_steamids": [
+     "76561190000000002"
+    ],
+    "name": "Batman: Arkham City™",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "4c208d1365ea5614326717ecfcfea1196ef48e70",
+    "exclude_reason": 1,
+    "rt_time_acquired": 1324510424,
+    "rt_last_played": 0,
+    "rt_playtime": 0,
+    "app_type": 1
+   },
+   {
+    "appid": 208650,
+    "owner_steamids": [
+     "76561190000000003"
+    ],
+    "name": "Batman™: Arkham Knight",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "f6c2ce13796844750dfbd01685fb009eeac4bf70",
+    "exclude_reason": 0,
+    "rt_time_acquired": 1719531794,
+    "rt_last_played": 0,
+    "rt_playtime": 0,
+    "app_type": 1
+   },
+   {
+    "appid": 548430,
+    "owner_steamids": [
+     "76561190000000001",
+     "76561190000000004",
+     "76561190000000002",
+     "76561190000000003"
+    ],
+    "name": "Deep Rock Galactic",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "e033e23c29a192a17c16a7645a2b423ac64ff447",
+    "exclude_reason": 0,
+    "rt_time_acquired": 1688820996,
+    "rt_last_played": 1719618162,
+    "rt_playtime": 13513,
+    "app_type": 1,
+    "content_descriptors": [
+     5
+    ]
+   },
+   {
+    "appid": 1426210,
+    "owner_steamids": [
+     "76561190000000001"
+    ],
+    "name": "It Takes Two",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "6b15f6d81c4fc52056f4928b363b7fac591a945b",
+    "exclude_reason": 1,
+    "rt_time_acquired": 1623203533,
+    "rt_last_played": 1635369327,
+    "rt_playtime": 872,
+    "app_type": 1
+   },
+   {
+    "appid": 1536610,
+    "owner_steamids": [
+     "76561190000000001"
+    ],
+    "name": "OpenTTD",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "c4b2426e67079118ab08d81fbb5879d0968caab6",
+    "exclude_reason": 10,
+    "rt_time_acquired": 1755833414,
+    "rt_last_played": 1756196352,
+    "rt_playtime": 980,
+    "app_type": 1
+   },
+   {
+    "appid": 2012840,
+    "owner_steamids": [
+     "76561190000000004",
+     "76561190000000002"
+    ],
+    "name": "Portal with RTX",
+    "capsule_filename": "library_600x900.jpg",
+    "img_icon_hash": "611a08d5cfa11033ef96de3ba890ba379dd76fa1",
+    "exclude_reason": 3,
+    "rt_time_acquired": 1718398733,
+    "rt_last_played": 0,
+    "rt_playtime": 0,
+    "app_type": 1
+   },
+   {
+    "appid": 2073850,
+    "owner_steamids": [
+     "76561190000000001"
+    ],
+    "name": "THE FINALS",
+    "sort_as": "FINALS",
+    "capsule_filename": "bde08dae07fcb40376bd6c8bf8c17887e91f0072/library_capsule.jpg",
+    "img_icon_hash": "9532db560dca3b4982f4af3f5981b6b2ce2a6909",
+    "exclude_reason": 3,
+    "rt_time_acquired": 1702078062,
+    "rt_last_played": 1797048521,
+    "rt_playtime": 19547,
+    "app_type": 1
+   }
+  ],
+  "owner_steamid": "76561190000000001"
+ }
+}

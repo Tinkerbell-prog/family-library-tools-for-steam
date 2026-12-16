@@ -5,6 +5,7 @@ import {
   createFetchAdapter, parseLoginValue, createFamilyClient, createSizeService,
   ApiError, RateLimitedError, NotInFamilyError,
   filterApps, sortApps, copySummary, ownerCounts, pickRandomApp, toCsv, formatSize, sizePrefetchOrder,
+  isNew, hasPlayed, byAvailability,
 } from './core/index.js';
 import { SUPPORT_URL, SUPPORT_TEXT } from './config.js';
 import { SIZE_CACHE_KEY, SIZE_CLEARED_KEY, PAGE_LOOKUP_KEY, loadSizeCache, saveSizeCache, clearSizeCache } from './size-store.js';
@@ -27,6 +28,8 @@ const state = {
   ownerSel: null,       // Set of checked steamids, or null (nothing checked) for everyone
   sortKey: 'copies',
   sortDir: -1,
+  played: 'any',        // 'any' | 'never' | 'played'
+  avail: new Set(['ok']), // checked availability rows: 'ok' can be borrowed, 'no' can't
   pasted: null,         // Session from the manual fallback, memory only
   waitingForLogin: false, // on the sign-in or expired screen; continue when a new login cookie appears
   sizeJob: null,        // { cancel } while "Load sizes" runs
@@ -66,6 +69,30 @@ chrome.storage.onChanged.addListener((changes, area) => {
 function requestPrefetch() {
   chrome.runtime.sendMessage({ type: 'prefetchSizes' }).catch(() => { /* background asleep or reloading */ });
 }
+
+// ---------------------------------------------------------------- tooltips
+// Store-style tooltips for anything with data-tip, in place of the browser's own title tooltips.
+// Shown under the hovered element at the pointer, or above it when there's no room below.
+const tip = Object.assign(document.createElement('div'), { className: 'store-tip', hidden: true });
+let tipFor = null;
+function hideTip() { tip.hidden = true; tipFor = null; }
+document.addEventListener('mouseover', (e) => {
+  const el = e.target instanceof Element ? e.target.closest('[data-tip]') : null;
+  if (el === tipFor) return;
+  if (!el) { hideTip(); return; }
+  tipFor = el;
+  if (!tip.isConnected) document.body.append(tip);
+  tip.textContent = el.dataset.tip;
+  tip.hidden = false;
+  const r = el.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const left = Math.max(8, Math.min(e.clientX - 12, innerWidth - w - 8));
+  const top = r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : r.top - h - 6;
+  tip.style.left = `${left + scrollX}px`;
+  tip.style.top = `${top + scrollY}px`;
+});
+document.addEventListener('mouseleave', hideTip);
+addEventListener('scroll', hideTip, { passive: true });
 
 // ---------------------------------------------------------------- views
 function show(view) {
@@ -108,6 +135,8 @@ function currentFilters() {
     n: parseInt($('n').value, 10) || 0,
     query: $('q').value,
     ownerIds: state.ownerSel,
+    played: state.played,
+    excluded: excludedMode(),
   };
 }
 const shownApps = () => filterApps(state.lib.apps, currentFilters());
@@ -119,7 +148,7 @@ function setFilter(mode, n) {
 }
 
 // ---------------------------------------------------------------- sidebar checkboxes
-/** A checkbox row with a name and its game count, like the store's tag filters. */
+/** A checkbox row with a name and its game count (null for none), like the store's tag filters. */
 function checkRow(text, count, onChange) {
   const row = document.createElement('label');
   row.className = 'cb';
@@ -130,10 +159,13 @@ function checkRow(text, count, onChange) {
   label.className = 'label';
   const name = document.createElement('span');
   name.textContent = text;
-  const n = document.createElement('i');
-  n.className = 'count';
-  n.textContent = count.toLocaleString();
-  label.append(name, n);
+  label.append(name);
+  if (count != null) {
+    const n = document.createElement('i');
+    n.className = 'count';
+    n.textContent = count.toLocaleString();
+    label.append(n);
+  }
   row.append(box, label);
   return { row, box };
 }
@@ -142,7 +174,7 @@ function checkRow(text, count, onChange) {
 // narrows to the games any of them own.
 function renderOwners() {
   const { memberIds, members, apps } = state.lib;
-  const counts = ownerCounts(apps);
+  const counts = ownerCounts(apps, { excluded: excludedMode() });
   const list = $('owner-list');
   list.replaceChildren();
   const ids = memberIds.slice().sort((a, b) => (members[a] || a).localeCompare(members[b] || b));
@@ -165,7 +197,7 @@ function showEveryOwner() {
 
 // Copy count shortcuts. Checking one applies it; unchecking it shows every game again.
 function renderChips() {
-  const s = copySummary(state.lib.apps);
+  const s = copySummary(state.lib.apps, { excluded: excludedMode() });
   const chips = [
     { label: 'All games', value: s.all, mode: 'gte', n: 0 },
     { label: '1 copy', value: s.one, mode: 'eq', n: 1 },
@@ -179,6 +211,44 @@ function renderChips() {
     box.dataset.mode = c.mode;
     box.dataset.n = c.n;
     wrap.append(row);
+  }
+}
+
+// Play history (the signed-in user's) and games that can't be borrowed.
+function renderMore() {
+  const pool = byAvailability(state.lib.apps, excludedMode());
+  const played = pool.filter(hasPlayed).length;
+  const playList = $('play-list');
+  playList.replaceChildren();
+  for (const [value, label, count] of [['never', 'Never played by you', pool.length - played], ['played', 'Played by you', played]]) {
+    const { row, box } = checkRow(label, count, (on) => { state.played = on ? value : 'any'; render(); });
+    box.dataset.played = value;
+    playList.append(row);
+  }
+}
+
+// Like the other lists: each checked row narrows to those games, and nothing checked (or both)
+// shows every game. Starts with only "Can be borrowed" checked, so those games are hidden.
+function excludedMode() {
+  if (state.avail.size !== 1) return 'show';
+  return state.avail.has('ok') ? 'hide' : 'only';
+}
+
+function renderAvailability() {
+  const { apps } = state.lib;
+  const excluded = apps.filter((a) => a.excluded).length;
+  const list = $('avail-list');
+  list.replaceChildren();
+  for (const [value, label, count] of [['ok', 'Can be borrowed', apps.length - excluded], ['no', "Can't be borrowed", excluded]]) {
+    const { row, box } = checkRow(label, count, (on) => {
+      if (on) state.avail.add(value); else state.avail.delete(value);
+      renderOwners();
+      renderChips();
+      renderMore();
+      render();
+    });
+    box.dataset.avail = value;
+    list.append(row);
   }
 }
 
@@ -205,10 +275,17 @@ function render() {
   document.querySelectorAll('#owner-list input').forEach((box) => {
     box.checked = !!state.ownerSel?.has(box.value);
   });
+  document.querySelectorAll('#avail-list input').forEach((box) => {
+    box.checked = state.avail.has(box.dataset.avail);
+  });
+  document.querySelectorAll('#play-list input').forEach((box) => {
+    box.checked = box.dataset.played === state.played;
+  });
   $('owners-all').hidden = !state.ownerSel;
   $('sort').value = `${state.sortKey}:${state.sortDir}`;
 
-  $('count').textContent = `${rows.length.toLocaleString()} of ${state.lib.apps.length.toLocaleString()} games`;
+  const total = byAvailability(state.lib.apps, excludedMode()).length;
+  $('count').textContent = `${rows.length.toLocaleString()} of ${total.toLocaleString()} games`;
   $('empty').hidden = rows.length > 0;
 
   const frag = document.createDocumentFragment();
@@ -225,16 +302,32 @@ function render() {
     const name = document.createElement('div');
     name.className = 'r-name';
     name.textContent = a.name;
+    if (isNew(a)) {
+      const tag = document.createElement('span');
+      tag.className = 'r-tag new';
+      tag.textContent = 'New';
+      name.append(tag);
+    }
     const owners = document.createElement('div');
     owners.className = 'r-owners';
     owners.textContent = a.owners.join(', ');
+    // Steam gives one date per game: when the newest copy joined.
+    if (a.acquiredAt) owners.textContent += ` · Latest copy ${new Date(a.acquiredAt).toLocaleDateString()}`;
     main.append(name, owners);
+    if (a.excluded) {
+      row.classList.add('excluded');
+      const reason = document.createElement('div');
+      reason.className = 'r-reason';
+      reason.textContent = a.excludeReason;
+      main.append(reason);
+    }
+    if (a.playtimeMin > 0) row.dataset.tip = `You've played ${Math.round(a.playtimeMin / 6) / 10} h`;
 
     const size = document.createElement('div');
     size.className = 'r-size';
     const entry = sizes.known(a.appid);
     size.textContent = formatSize(entry);
-    if (entry && entry.gb === null) size.title = 'No storage requirement listed on the store page';
+    if (entry && entry.gb === null) size.dataset.tip = 'No storage requirement listed on the store page';
 
     const copies = document.createElement('div');
     copies.className = 'r-copies';
@@ -375,12 +468,14 @@ function showLibrary() {
   $('pick').textContent = 'Pick a random game';
   renderOwners();
   renderChips();
+  renderMore();
+  renderAvailability();
   show('view-library');
   render();
 }
 
 function exportCsv() {
-  const blob = new Blob([toCsv(state.lib.apps, sizes.known)], { type: 'text/csv' });
+  const blob = new Blob([toCsv(state.lib.apps, sizes.known, { excluded: excludedMode() })], { type: 'text/csv' });
   const link = Object.assign(document.createElement('a'), {
     href: URL.createObjectURL(blob),
     download: 'steam-family-library.csv',

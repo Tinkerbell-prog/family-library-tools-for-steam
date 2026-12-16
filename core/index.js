@@ -6,11 +6,14 @@
 export { ApiError, RateLimitedError, NotInFamilyError } from './errors.js';
 export { createFetchAdapter } from './http.js';
 export { parseLoginValue, tokenExpiry } from './session.js';
-export { createFamilyClient, parseProfileName, FAMILY_API } from './family-api.js';
+export {
+  createFamilyClient, parseProfileName, mapSharedApp, excludeReasonText,
+  EXCLUDE_REASONS, EXCLUDE_REASON_FALLBACK, FAMILY_API,
+} from './family-api.js';
 export {
   createSizeService, parseStorageGb, gbFromAppDetails, formatSize, mergeSizeEntries, sizePrefetchOrder,
   SIZE_TTL_MS, SIZE_REQUEST_GAP_MS,
 } from './sizes.js';
-export { filterApps, sortApps, copySummary, ownerCounts } from './filters.js';
+export { filterApps, byAvailability, sortApps, copySummary, ownerCounts, isNew, hasPlayed, NEW_DAYS } from './filters.js';
 export { pickRandomApp, shuffled, PICK_MAX_LOOKUPS } from './picker.js';
 export { toCsv } from './csv.js';
