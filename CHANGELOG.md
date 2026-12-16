@@ -1,17 +1,6 @@
 # Changelog
 
-## Unreleased
-- Fixed: free to play games (Team Fortress 2, THE FINALS and others) were listed, counted as copies
-  and could be picked, even though they can't be borrowed. They're now hidden by default.
-- New "Narrow by availability" filter: "Can be borrowed" and "Can't be borrowed". Games that can't
-  be borrowed are dimmed and say why, for example free to play, or the publisher doesn't allow
-  sharing.
-- Fixed: game images on the library page flickered each time install sizes filled in.
-- Games added to the family library in the last 14 days get a "New" tag, including when someone
-  buys another copy. Each game shows when its latest copy was added. New "Recently added" sort.
-- New "Never played by you" and "Played by you" filters.
-- CSV export adds columns at the end: date added, your playtime in hours, whether the game can be
-  borrowed and why not. The export follows the availability filter.
+## 1.2.0 (2026-12-15)
 - New "Narrow by number of players" filter: Multiplayer, Co-op, and One copy is enough (split screen
   or Remote Play Together), from each game's store page. Checked options add up, like the owner list.
   Hover an option to see what it covers. Games are checked only when you use it, about one every
@@ -23,14 +12,26 @@
   the range of copies, and hovering it lists each game. Steam doesn't list DLC in the family
   library, so DLC isn't counted. The library is loaded at most once an hour for this and kept in
   memory only.
+- Games added to the family library in the last 14 days get a "New" tag, including when someone
+  buys another copy. Each game shows when its latest copy was added. New "Recently added" sort.
 - The library page says how many games joined your family library since your last visit, with a
   link to show just those. It stays until you dismiss it. Only two dates per family are saved (the
-  newest game you've dismissed and the newest the page has shown you), not a list of games. A game that becomes borrowable without
-  a purchase, for example when someone joins the family, keeps its old date and isn't counted.
+  newest game you've dismissed and the newest the page has shown you), not a list of games. A game
+  that becomes borrowable without a purchase, for example when someone joins the family, keeps its
+  old date and isn't counted.
 - New optional setting, off by default: "Check for new family games in the background". Shortly
   after the browser starts and then every 6 hours, the family's game list is checked, and the
   number of games the library page hasn't shown you yet appears on the toolbar icon. Opening the
   page clears it.
+- New "Narrow by availability" filter: "Can be borrowed" and "Can't be borrowed". Games that can't
+  be borrowed are dimmed and say why, for example free to play, or the publisher doesn't allow
+  sharing.
+- New "Never played by you" and "Played by you" filters.
+- CSV export adds columns at the end: date added, your playtime in hours, whether the game can be
+  borrowed and why not. The export follows the availability filter.
+- Fixed: free to play games (Team Fortress 2, THE FINALS and others) were listed, counted as copies
+  and could be picked, even though they can't be borrowed. They're now hidden by default.
+- Fixed: game images on the library page flickered each time install sizes filled in.
 
 ## 1.1.0 (2026-12-15)
 - The library page now looks like the Steam store's search page, matching the Millennium plugin:

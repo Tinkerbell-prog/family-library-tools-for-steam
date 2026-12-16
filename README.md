@@ -9,8 +9,15 @@ games you own enough copies of.
 
 - **See how many copies you have.** Every game in your family library shows how many members own
   it, so the ones with enough copies for your group stand out.
-- **Narrow it down.** Show only games with enough copies for everyone playing, search by name, or
-  stick to games owned by certain family members.
+- **Narrow it down.** Show only games with enough copies for everyone playing, search by name,
+  stick to games owned by certain family members, or find the ones you've never played.
+- **Find something to play together.** Filter to multiplayer or co-op games, or to games where one
+  copy is enough (split screen or Remote Play Together).
+- **See what's new.** Recently added games are tagged, and the page tells you which games joined
+  since your last visit. Optionally, the toolbar icon shows the count too.
+- **Copy counts on the Steam store.** When Steam says a family member already owns a game, the
+  extension adds how many copies your family has and who owns them, so you know before buying
+  another one. Games that can't be borrowed say why.
 - **Let it pick for you.** Can't decide? The random picker chooses a game from your list. Turn on
   the install size limit to keep it to quick downloads, so nobody is stuck waiting before the
   fun starts.
