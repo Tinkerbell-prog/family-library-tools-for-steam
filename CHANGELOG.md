@@ -6,6 +6,7 @@
 - New "Narrow by availability" filter: "Can be borrowed" and "Can't be borrowed". Games that can't
   be borrowed are dimmed and say why, for example free to play, or the publisher doesn't allow
   sharing.
+- Fixed: game images on the library page flickered each time install sizes filled in.
 - Games added to the family library in the last 14 days get a "New" tag, including when someone
   buys another copy. Each game shows when its latest copy was added. New "Recently added" sort.
 - New "Never played by you" and "Played by you" filters.

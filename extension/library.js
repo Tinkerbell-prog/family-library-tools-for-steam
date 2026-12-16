@@ -338,6 +338,15 @@ function capsule(appid, kind = 'capsule_184x69') {
   return img;
 }
 
+// Each render rebuilds the rows. Reusing each game's image element (moving it into the new row)
+// keeps it painted, so images don't flicker when sizes or categories fill in.
+const rowCapsules = new Map();
+function rowCapsule(appid) {
+  let img = rowCapsules.get(appid);
+  if (!img) rowCapsules.set(appid, img = capsule(appid));
+  return img;
+}
+
 function render() {
   const f = currentFilters();
   const rows = sortApps(filterApps(state.lib.apps, f), {
@@ -413,7 +422,7 @@ function render() {
     num.textContent = a.copies;
     copies.append(num, ` ${a.copies === 1 ? 'copy' : 'copies'}`);
 
-    row.append(capsule(a.appid), main, size, copies);
+    row.append(rowCapsule(a.appid), main, size, copies);
     frag.append(row);
   }
   $('rows').replaceChildren(frag);

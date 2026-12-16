@@ -259,6 +259,12 @@ async def main():
         assert calls["appdetails"] == n, "picker reused sizes the category lookups found"
         # load all sizes
         await pg.click("#sizes-block summary")
+        # rows are rebuilt on every change but keep their image elements, so images don't flicker
+        await pg.evaluate("document.querySelectorAll('#rows img').forEach((img) => { img.dataset.keep = '1'; })")
+        kept = await pg.locator("#rows img").count()
+        await pg.select_option("#sort", "name:1")
+        assert kept == 7 and await pg.locator("#rows img[data-keep]").count() == kept, "rows reuse their images"
+        await pg.select_option("#sort", "copies:-1")
         await pg.click("#load-sizes")
         async def done():
             return bool(re.search("Loaded|All shown", await pg.text_content("#size-progress") or ""))
