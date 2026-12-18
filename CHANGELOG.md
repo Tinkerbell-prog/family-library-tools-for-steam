@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- CSV export: a game or member name that starts with `=`, `+`, `-` or `@` now gets a leading `'`, so
+  spreadsheet apps show it as text instead of running it as a formula.
+
 ## 1.2.0 (2026-12-15)
 - New "Narrow by number of players" filter: Multiplayer, Co-op, and One copy is enough (split screen
   or Remote Play Together), from each game's store page. Checked options add up, like the owner list.

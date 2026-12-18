@@ -441,6 +441,15 @@ test('toCsv escapes and includes sizes', () => {
     `${CSV_HEADER}\n5,"Say ""Hi"", World",1,1.3,"T",,,Yes,`);
 });
 
+test('toCsv keeps text fields from running as spreadsheet formulas', () => {
+  const apps = [{ appid: 7, name: '-Minus', copies: 2, ownerIds: [ME, SIS], owners: ['=HYPERLINK("x")', 'Sis'] }];
+  assert.equal(toCsv(apps), `${CSV_HEADER}\n7,"'-Minus",2,,"'=HYPERLINK(""x""); Sis",,,Yes,`);
+  for (const lead of ['+', '@', '\t', '\r']) {
+    assert.ok(toCsv([{ ...apps[0], name: `${lead}x`, owners: ['T'] }]).includes(`"'${lead}x"`), JSON.stringify(lead));
+  }
+  assert.ok(toCsv([{ ...apps[0], name: 'Mid = fine', owners: ['T'] }]).includes('"Mid = fine"'));
+});
+
 test('toCsv adds date and playtime, and excluded games only when asked', () => {
   const apps = [
     { appid: 1, name: 'A', copies: 2, ownerIds: [ME, SIS], owners: ['T', 'Sis'],
