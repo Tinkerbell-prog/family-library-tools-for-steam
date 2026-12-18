@@ -641,7 +641,11 @@ const PROGRESS = {
   names: 'Looking up member names...',
 };
 
-/** @param {{ fresh?: boolean }} [opts] fresh: skip the library loaded at browser start */
+// Opened again within this long (for example after a store page), the page shows the library
+// already loaded instead of asking Steam again.
+const PAGE_REUSE_MS = 10 * 60 * 1000;
+
+/** @param {{ fresh?: boolean }} [opts] fresh: ask Steam even if a library is kept in memory (Refresh) */
 async function start(opts) {
   const fresh = opts?.fresh === true;
   state.waitingForLogin = false;
@@ -671,7 +675,10 @@ async function start(opts) {
 
   try {
     const keep = !state.pasted && (await getSettings()).backgroundLibrary;
-    const cached = keep && !fresh ? await readLibraryCache(session.steamid) : null;
+    // With the startup setting on, open with the kept library however old. Otherwise reuse one loaded
+    // moments ago (by this page or a store page). Refresh always asks Steam.
+    const reuse = !state.pasted && !fresh;
+    const cached = reuse ? await readLibraryCache(session.steamid, { maxAgeMs: keep ? Infinity : PAGE_REUSE_MS }) : null;
     // While loading, point to the startup setting if it's off (not for a pasted login, which it can't use).
     const tip = !keep && !state.pasted;
     state.lib = cached || await family.loadLibrary(session, { onProgress: (step) => showStatus(PROGRESS[step], { tip }) });

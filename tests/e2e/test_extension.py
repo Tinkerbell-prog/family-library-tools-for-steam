@@ -276,8 +276,12 @@ async def main():
         assert sizes[0] == "Stardew Valley 500 MB" and sizes[-1] == "Terraria ?", sizes
         await pg.screenshot(path=str(SHOTS / "library.png"), full_page=True)
         # cache persists
-        n=calls["appdetails"]; await pg.reload(); await pg.wait_for_selector("#view-library:not([hidden])")
+        n=calls["appdetails"]; libs=calls["library"]; await pg.reload(); await pg.wait_for_selector("#view-library:not([hidden])")
         assert await pg.text_content("#rows .result .r-size") == "500 MB" and calls["appdetails"] == n, "size cache persisted"
+        assert calls["library"] == libs, "reopened moments later, the page reuses the library it loaded"
+        async def refreshed(): return calls["library"] == libs + 1
+        await pg.click("#refresh"); await until(pg, refreshed)
+        await pg.wait_for_selector("#view-library:not([hidden])")
         # in-page button on a Steam page opens the library
         sp = await ctx.new_page()
         await ctx.route("https://store.steampowered.com/app/**", store_page)

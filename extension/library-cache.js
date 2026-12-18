@@ -2,7 +2,8 @@
  * That storage lives in memory only and is cleared when the browser closes or the user signs out
  * of Steam. One copy, whichever part loaded it (startup, the library page or a store page):
  * store pages and the new games check reuse it for an hour, and the library page opens with it
- * when "Load my family library when the browser starts" is on. */
+ * if it is under 10 minutes old, or whatever its age when "Load my family library when the browser
+ * starts" is on. */
 const KEY = 'familyLibrary';
 
 /**
