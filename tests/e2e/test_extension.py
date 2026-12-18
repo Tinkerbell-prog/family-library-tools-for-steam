@@ -286,7 +286,7 @@ async def main():
         before = len(ctx.pages)
         await sp.click("#ffc-open-btn"); await asyncio.sleep(1)
         assert len(ctx.pages) > before and ctx.pages[-1].url.endswith("/library.html")
-        # Steam's family banner on a store page gets the copy count and owners, loading the library once
+        # Steam's family banner on a store page gets the copy count and owners, from the library the page loaded
         assert await sp.locator(".ffc-family").count() == 0, "no banner, nothing added"
         loads = calls["library"]
         await sp.goto("https://store.steampowered.com/app/367520/Hollow_Knight/")
@@ -310,7 +310,7 @@ async def main():
         await sp.goto("https://store.steampowered.com/app/440/")
         await sp.wait_for_selector(".family_info .ffc-family")
         assert "Free to play" in await sp.text_content(".family_info .ffc-family"), "says why it can't be borrowed"
-        assert calls["library"] == loads + 1, ("one library load for all store pages", calls["library"] - loads)
+        assert calls["library"] == loads, ("store pages reuse the library page's library", calls["library"] - loads)
         await sp.goto("https://store.steampowered.com/app/999999/")
         await asyncio.sleep(1)
         assert await sp.locator(".family_info .ffc-family").count() == 0, "not in the library (DLC, for example): nothing added"
