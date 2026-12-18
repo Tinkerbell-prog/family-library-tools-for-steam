@@ -675,7 +675,8 @@ async function start(opts) {
     // While loading, point to the startup setting if it's off (not for a pasted login, which it can't use).
     const tip = !keep && !state.pasted;
     state.lib = cached || await family.loadLibrary(session, { onProgress: (step) => showStatus(PROGRESS[step], { tip }) });
-    if (keep && !cached) writeLibraryCache(session.steamid, state.lib);
+    // Shared with store pages and the new games check; only for the browser's own login.
+    if (!state.pasted && !cached) writeLibraryCache(session.steamid, state.lib);
     $('refresh').hidden = false;
     await checkWhatsNew();
     showLibrary();

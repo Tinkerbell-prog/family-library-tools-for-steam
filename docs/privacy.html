@@ -30,7 +30,7 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
 <body>
 <header>
   <h1>Privacy policy</h1>
-  <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 15, 2026.</p>
+  <p>Family Library Tools for Steam (browser extension and Millennium plugin). Last updated December 18, 2026.</p>
 </header>
 <main>
   <p class="summary"><strong>Short version:</strong> neither the extension nor the plugin collects anything. Your Steam
@@ -44,8 +44,9 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
         <td>Only to Steam (api.steampowered.com). Never stored by the extension.</td></tr>
     <tr><td>Your family group, shared games and member names</td>
         <td>To show copy counts, owners and filters</td>
-        <td>Shown in the page and kept in memory only while it is open. To add copy counts to Steam's family banner on
-          store pages, a copy is also kept in the browser's memory for up to an hour. Never written to disk.</td></tr>
+        <td>Shown in the page. One copy is also kept in the browser's memory, so store pages and the new games check can
+          reuse it for up to an hour instead of loading their own. It is cleared when you sign out of Steam or close the
+          browser, and never written to disk.</td></tr>
     <tr><td>Public store data for games (listed install size and store categories, such as co-op)</td>
         <td>For the size column, the random picker's size limit and the multiplayer filter</td>
         <td>Cached in your browser's local extension storage for up to 30 days. Websites can't read it, but the list of
@@ -76,8 +77,7 @@ footer{border-top:1px solid var(--line);padding:18px 20px;text-align:center;font
       after the browser starts and then every 6 hours, compares it with those dates, and shows the
       number of new games on the extension's toolbar icon. It doesn't keep the list.</li>
   </ul>
-  <p>They contact only Steam. Turning an option off stops it, and turning off the library option clears the copy held
-    in memory. Signing out of Steam (on both the store and the community site) also stops them and clears what is held
+  <p>They contact only Steam. Turning an option off stops it. Signing out of Steam (on both the store and the community site) also stops them and clears what is held
     in memory. They start again the next time you sign in.</p>
 
   <h2>Millennium plugin</h2>

@@ -58,7 +58,8 @@ copy counts and owners to Steam's own family markers: the "A member of your Stea
 owns this game" banner, and the "In Steam Family Library" tag on collections and bundles. It reads
 only the page address, whether those markers are there, and which games a purchase box includes.
 To answer store pages, your family library is loaded at most once an hour and kept in memory only,
-never written to disk. Steam doesn't list DLC in the family library, so DLC isn't counted.
+never written to disk. A library the library page has just loaded is reused, so the page and store
+pages share one copy. Steam doesn't list DLC in the family library, so DLC isn't counted.
 
 ## How it works and known limits
 

@@ -61,8 +61,9 @@ chrome.runtime.onInstalled.addListener(() => applySettings({ loadLibraryNow: fal
 
 async function applySettings({ loadLibraryNow, checkNewSoon = false }) {
   const s = await getSettings();
-  if (!s.backgroundLibrary) await clearLibraryCache();
-  else if (loadLibraryNow) await preloadLibrary();
+  // With the setting off the library stays for store pages and the new games check, which reuse it
+  // for an hour; the library page won't open with it.
+  if (s.backgroundLibrary && loadLibraryNow) await preloadLibrary();
   await schedulePrefetch();
   await scheduleNewCheck({ soon: checkNewSoon });
 }
